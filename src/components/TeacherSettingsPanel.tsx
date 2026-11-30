@@ -18,7 +18,7 @@ import type {
   CounselingStatus,
   Student,
 } from '../types/classroom';
-import { formatKoreanDate, getTodayIsoDate } from '../utils/dateUtils';
+import { formatKoreanDate } from '../utils/dateUtils';
 import { CharacterAvatar } from './CharacterAvatar';
 import { ShareLinksCard } from './ShareLinksCard';
 
@@ -26,7 +26,6 @@ interface TeacherSettingsPanelProps {
   students: Student[];
   activeDate: string;
   counselingRequests: CounselingRequest[];
-  onChangeActiveDate: (nextDate: string) => void;
   onAddStudent: (name: string, number: number, character: CharacterTheme) => void;
   onUpdateStudent: (
     studentId: string,
@@ -43,7 +42,6 @@ export function TeacherSettingsPanel({
   students,
   activeDate,
   counselingRequests,
-  onChangeActiveDate,
   onAddStudent,
   onUpdateStudent,
   onDeleteStudent,
@@ -122,55 +120,32 @@ export function TeacherSettingsPanel({
 
       {/* Top Row: Morning Greeting Date Setting + Counseling Completion Management */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Setting 3: Morning Greeting Date */}
+        {/* Setting 3: Automatic KST Morning Greeting Date */}
         <div className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-7 flex flex-col gap-4">
           <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
             <div className="w-11 h-11 rounded-2xl bg-[#E0F2FE] border border-[#BAE6FD] flex items-center justify-center text-[#0284C7] shrink-0">
               <Calendar className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">아침인사 날짜 설정</h2>
+              <h2 className="text-lg font-bold text-slate-900">아침인사 날짜 (자동 변경)</h2>
               <p className="text-sm text-slate-600">
-                여기서 설정한 날짜가 학생 화면에도 표시되며, 아침인사가 해당 날짜로 달력에 저장됩니다.
+                대한민국 표준시 기준으로 매일 자정에 오늘 날짜로 자동 변경됩니다.
               </p>
             </div>
           </div>
 
           <div className="rounded-2xl bg-[#F0F9FF] border border-[#BAE6FD] p-4 flex flex-col gap-1">
             <span className="text-xs font-semibold text-[#0369A1]">
-              현재 학생들에게 보이는 날짜
+              현재 자동 적용 중인 오늘 날짜 (대한민국 기준)
             </span>
             <p className="text-lg font-bold text-slate-900 tabular-nums">
               {formatKoreanDate(activeDate)}
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-            <div className="flex-1 flex flex-col gap-1.5">
-              <label htmlFor="teacher-active-date-input" className="text-sm font-bold text-slate-900">
-                날짜 선택
-              </label>
-              <input
-                id="teacher-active-date-input"
-                type="date"
-                value={activeDate}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    onChangeActiveDate(e.target.value);
-                  }
-                }}
-                className="w-full min-h-11 rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onChangeActiveDate(getTodayIsoDate())}
-              className="min-h-11 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              오늘 날짜로 맞추기
-            </button>
-          </div>
+          <p className="text-xs text-slate-500 leading-relaxed">
+            선생님이 매일 날짜를 따로 바꿀 필요 없이 학생 화면과 교사 화면 모두 한국 날짜에 맞춰 자동으로 전환됩니다.
+          </p>
         </div>
 
         {/* Setting 2: Counseling Completion Management */}

@@ -51,7 +51,7 @@ export function ShareLinksCard() {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            전체 학생의 아침인사, 달력 기록, 상담 신청 확인 및 명단·날짜 설정을 관리할 수 있어요.
+            전체 학생의 아침인사, 달력 기록, 상담 신청 확인 및 학생 명단을 관리할 수 있어요.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">

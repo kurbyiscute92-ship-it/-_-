@@ -56,6 +56,7 @@ const VIEW_MODE_KEY = 'classroom-view-mode-v1';
 
 function formatTimeNow(): string {
   return new Date().toLocaleTimeString('ko-KR', {
+    timeZone: 'Asia/Seoul',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -149,7 +150,6 @@ export default function App() {
   const [fatalError, setFatalError] = useState<Error | null>(null);
 
   const hasBootstrappedStudentsRef = useRef<boolean>(false);
-  const hasBootstrappedSettingsRef = useRef<boolean>(false);
 
   if (fatalError) {
     throw fatalError;
@@ -170,40 +170,33 @@ export default function App() {
     }
   }, [isStudentLink, viewMode]);
 
+  // Automatically advance morning greeting date at midnight (Asia/Seoul)
+  useEffect(() => {
+    const syncKstDate = () => {
+      const nextDate = getTodayIsoDate();
+      setActiveDate((prev) => (prev === nextDate ? prev : nextDate));
+    };
+
+    syncKstDate();
+    const timerId = window.setInterval(syncKstDate, 30_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncKstDate();
+      }
+    };
+
+    window.addEventListener('focus', syncKstDate);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(timerId);
+      window.removeEventListener('focus', syncKstDate);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   // Subscribe directly to Firestore collections (no login required)
   useEffect(() => {
-    const settingsRef = doc(db, 'settings', 'classroom');
-    const unsubSettings = onSnapshot(
-      settingsRef,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          if (typeof data.activeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.activeDate)) {
-            setActiveDate(data.activeDate);
-          }
-        } else if (!hasBootstrappedSettingsRef.current) {
-          hasBootstrappedSettingsRef.current = true;
-          void setDoc(settingsRef, {
-            activeDate: getTodayIsoDate(),
-            updatedBy: 'classroom',
-            updatedAt: serverTimestamp(),
-          }).catch((err) => {
-            try {
-              handleFirestoreError(err, OperationType.WRITE, 'settings/classroom');
-            } catch (wrapped) {
-              setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-            }
-          });
-        }
-      },
-      (err) => {
-        try {
-          handleFirestoreError(err, OperationType.GET, 'settings/classroom');
-        } catch (wrapped) {
-          setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-        }
-      }
-    );
 
     const studentsQuery = query(collection(db, 'students'), orderBy('number', 'asc'));
     const unsubStudents = onSnapshot(
@@ -331,7 +324,6 @@ export default function App() {
     );
 
     return () => {
-      unsubSettings();
       unsubStudents();
       unsubGreetings();
       unsubCounselings();
@@ -471,29 +463,6 @@ export default function App() {
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `students/${studentId}`);
-      } catch (wrapped) {
-        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-      }
-    }
-  };
-
-  // Teacher Setting 3: Active Morning Greeting Date
-  const handleChangeActiveDate = async (nextDate: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) return;
-
-    try {
-      await setDoc(doc(db, 'settings', 'classroom'), {
-        activeDate: nextDate,
-        updatedBy: 'classroom',
-        updatedAt: serverTimestamp(),
-      });
-      showNotice(
-        'success',
-        `아침인사 날짜를 ${formatKoreanDate(nextDate)}로 설정했어요. 모든 기기에도 바로 반영됩니다.`
-      );
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.WRITE, 'settings/classroom');
       } catch (wrapped) {
         setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
       }
@@ -743,12 +712,6 @@ export default function App() {
         });
       }
 
-      batch.set(doc(db, 'settings', 'classroom'), {
-        activeDate: getTodayIsoDate(),
-        updatedBy: 'classroom',
-        updatedAt: serverTimestamp(),
-      });
-
       await batch.commit();
 
       clearAllStoredData();
@@ -847,8 +810,8 @@ export default function App() {
 
               <p className="text-sm text-slate-600 leading-snug">
                 {effectiveViewMode === 'teacher'
-                  ? '학생 명단과 아침인사 날짜를 설정하고, 모든 기기에서 들어온 아침인사·상담 내역을 실시간 관리해요.'
-                  : '선생님이 설정한 날짜에 맞춰 아침인사와 상담 신청을 작성하면 선생님 기기에서도 바로 확인할 수 있어요.'}
+                  ? '학생 명단을 관리하고, 모든 기기에서 들어온 아침인사·상담 내역을 실시간 확인해요.'
+                  : '대한민국 기준 오늘 날짜에 맞춰 아침인사와 상담 신청을 작성하면 선생님 기기에서도 바로 확인할 수 있어요.'}
               </p>
             </div>
 
@@ -1047,7 +1010,6 @@ export default function App() {
             activeDate={activeDate}
             morningGreetings={morningGreetings}
             counselingRequests={counselingRequests}
-            onChangeActiveDate={handleChangeActiveDate}
             onAddStudent={handleAddStudent}
             onUpdateStudent={handleUpdateStudent}
             onDeleteStudent={handleDeleteStudent}

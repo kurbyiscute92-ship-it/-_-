@@ -279,24 +279,13 @@ export function CounselingScheduleCalendar({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleJumpToDate(todayIso)}
-                className="min-h-10 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-              >
-                오늘로 이동
-              </button>
-              {activeDate !== todayIso && (
-                <button
-                  type="button"
-                  onClick={() => handleJumpToDate(activeDate)}
-                  className="min-h-10 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  설정 날짜로 이동
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => handleJumpToDate(todayIso)}
+              className="min-h-10 px-3.5 py-1.5 text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+            >
+              오늘로 이동
+            </button>
           </div>
 
           {/* Weekday Header */}

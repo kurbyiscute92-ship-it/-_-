@@ -31,7 +31,6 @@ interface TeacherCareOverviewProps {
   activeDate: string;
   morningGreetings: MorningGreeting[];
   counselingRequests: CounselingRequest[];
-  onChangeActiveDate: (nextDate: string) => void;
   onAddStudent: (name: string, number: number, character: CharacterTheme) => void;
   onUpdateStudent: (
     studentId: string,
@@ -58,7 +57,6 @@ export function TeacherCareOverview({
   activeDate,
   morningGreetings,
   counselingRequests,
-  onChangeActiveDate,
   onAddStudent,
   onUpdateStudent,
   onDeleteStudent,
@@ -173,14 +171,14 @@ export function TeacherCareOverview({
             }`}
           >
             <Settings className="w-4 h-4" aria-hidden="true" />
-            <span>교사용 설정 (명단 · 날짜 · 완료)</span>
+            <span>교사용 설정 (명단 · 상담 완료)</span>
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 tabular-nums">
             <Calendar className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
-            <span>설정 날짜:</span>
+            <span>오늘 (한국 기준):</span>
             <strong className="text-[#0369A1]">{formatKoreanDate(activeDate)}</strong>
           </span>
           {activeTab === 'overview' && (
@@ -199,7 +197,7 @@ export function TeacherCareOverview({
                 onClick={() => setActiveTab('settings')}
                 className="min-h-9 px-3 py-1.5 text-xs font-semibold text-[#0369A1] bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
-                날짜 · 명단 설정
+                학생 명단 설정
               </button>
             </>
           )}
@@ -221,7 +219,6 @@ export function TeacherCareOverview({
           students={students}
           activeDate={activeDate}
           counselingRequests={counselingRequests}
-          onChangeActiveDate={onChangeActiveDate}
           onAddStudent={onAddStudent}
           onUpdateStudent={onUpdateStudent}
           onDeleteStudent={onDeleteStudent}
@@ -376,7 +373,7 @@ export function TeacherCareOverview({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      설정일만
+                      오늘만
                     </button>
                     <button
                       type="button"

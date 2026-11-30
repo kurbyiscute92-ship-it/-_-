@@ -1,18 +1,29 @@
+const KST_TIME_ZONE = 'Asia/Seoul';
+
+function getKstDateParts(date: Date = new Date()): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: KST_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  return { year, month, day };
+}
+
 export function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  const { year, month, day } = getKstDateParts(new Date());
+  return toIsoDate(year, month - 1, day);
 }
 
 export function msToLocalIsoDate(ms: number, fallbackDate: string): string {
   if (!Number.isFinite(ms) || ms <= 0) return fallbackDate;
-  const d = new Date(ms);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  const { year, month, day } = getKstDateParts(new Date(ms));
+  if (!year || !month || !day) return fallbackDate;
+  return toIsoDate(year, month - 1, day);
 }
 
 export function isWeekdayIsoDate(isoDate: string): boolean {

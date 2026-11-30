@@ -219,7 +219,7 @@ export function MorningGreetingCalendar({
               onClick={handleJumpToActiveDate}
               className="min-h-10 px-3.5 py-1.5 text-xs font-semibold text-[#0369A1] bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              설정 날짜로 이동
+              오늘로 이동
             </button>
           </div>
 
@@ -285,7 +285,7 @@ export function MorningGreetingCalendar({
                     </span>
                     {isActiveDate && (
                       <span className="text-[10px] font-semibold text-[#0284C7] whitespace-nowrap">
-                        설정일
+                        오늘
                       </span>
                     )}
                   </div>
@@ -358,7 +358,7 @@ export function MorningGreetingCalendar({
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
             <div>
               <p className="text-xs font-semibold text-[#0284C7]">
-                {selectedDate === activeDate ? '설정된 아침인사 날짜' : '선택한 날짜'}
+                {selectedDate === activeDate ? '오늘 아침인사 날짜' : '선택한 날짜'}
               </p>
               <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 tabular-nums">
                 {formatKoreanDate(selectedDate)}
