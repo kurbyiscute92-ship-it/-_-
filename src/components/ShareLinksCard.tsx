@@ -117,7 +117,7 @@ export function ShareLinksCard() {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            교사 관리 메뉴가 숨겨지고, 학생이 자신의 번호와 이름을 선택해 아침인사·상담 신청만 이용할 수 있어요.
+            교사 관리 메뉴가 숨겨지고, 학생이 자신의 번호와 이름을 입력해 아침인사·상담 신청만 이용할 수 있어요.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">

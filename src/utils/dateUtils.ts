@@ -6,6 +6,68 @@ export function getTodayIsoDate(): string {
   return `${year}-${month}-${day}`;
 }
 
+export function msToLocalIsoDate(ms: number, fallbackDate: string): string {
+  if (!Number.isFinite(ms) || ms <= 0) return fallbackDate;
+  const d = new Date(ms);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isWeekdayIsoDate(isoDate: string): boolean {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return false;
+  const [year, month, day] = parts;
+  const d = new Date(year, month - 1, day);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return false;
+  }
+  const weekday = d.getDay();
+  return weekday >= 1 && weekday <= 5;
+}
+
+export function getNearestWeekdayIsoDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return getTodayIsoDate();
+  const [year, month, day] = parts;
+  const d = new Date(year, month - 1, day);
+  const weekday = d.getDay();
+  if (weekday === 6) {
+    d.setDate(d.getDate() + 2);
+  } else if (weekday === 0) {
+    d.setDate(d.getDate() + 1);
+  }
+  return toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export function getUpcomingWeekdays(
+  fromIsoDate: string,
+  count = 5
+): Array<{ isoDate: string; shortLabel: string }> {
+  const parts = fromIsoDate.split('-').map(Number);
+  const cursor =
+    parts.length === 3 && !parts.some(Number.isNaN)
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date();
+
+  const results: Array<{ isoDate: string; shortLabel: string }> = [];
+  while (results.length < count) {
+    const weekday = cursor.getDay();
+    if (weekday >= 1 && weekday <= 5) {
+      const m = cursor.getMonth() + 1;
+      const d = cursor.getDate();
+      const dayName = WEEKDAY_NAMES_KO[weekday] ?? '';
+      results.push({
+        isoDate: toIsoDate(cursor.getFullYear(), cursor.getMonth(), d),
+        shortLabel: `${m}/${d} (${dayName})`,
+      });
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return results;
+}
+
 const WEEKDAY_NAMES_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
 export function formatKoreanDate(isoDate: string): string {

@@ -1,15 +1,37 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Calendar, CheckCircle2, HeartHandshake, Lock, MessageCircleHeart, Sun } from 'lucide-react';
-import { MOOD_OPTIONS } from '../data/classroomData';
+import {
+  Calendar,
+  CheckCircle2,
+  HeartHandshake,
+  Lock,
+  MessageCircleHeart,
+  Plus,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react';
+import {
+  ADDABLE_MOOD_PRESETS,
+  COUNSELING_PREFERRED_TIMES,
+  MOOD_OPTIONS,
+} from '../data/classroomData';
 import type {
+  AddableMoodPreset,
   CounselingRequest,
   CounselingTopic,
   MoodId,
   MoodOption,
+  MoodPresetCategory,
   MorningGreeting,
   Student,
 } from '../types/classroom';
-import { formatKoreanDate } from '../utils/dateUtils';
+import {
+  formatKoreanDate,
+  getNearestWeekdayIsoDate,
+  getTodayIsoDate,
+  getUpcomingWeekdays,
+  isWeekdayIsoDate,
+} from '../utils/dateUtils';
 import { loadDrafts, saveDrafts, type StudentFormDraft } from '../utils/storage';
 import { CharacterAvatar } from './CharacterAvatar';
 
@@ -28,12 +50,18 @@ interface StudentMorningAndCounselingProps {
     studentId: string,
     topic: CounselingTopic,
     preferredTime: string,
+    scheduledDate: string,
     message: string
   ) => void;
 }
 
 const TOPICS: CounselingTopic[] = ['친구 고민', '공부·숙제', '마음 이야기', '기타'];
-const PREFERRED_TIMES = ['쉬는시간', '점심시간', '방과 후', '언제든 좋아요'];
+const PRESET_CATEGORIES: MoodPresetCategory[] = [
+  '기쁨·신남',
+  '차분·궁금',
+  '피곤·몸 상태',
+  '서운·긴장',
+];
 
 const DEFAULT_STUDENT_DRAFT: StudentFormDraft = {
   selectedMoodId: null,
@@ -52,7 +80,17 @@ export function StudentMorningAndCounseling({
   onSubmitMorningGreeting,
   onSubmitCounseling,
 }: StudentMorningAndCounselingProps) {
-  const initialDraft = loadDrafts().studentForms[student.id] ?? DEFAULT_STUDENT_DRAFT;
+  const initialStored = loadDrafts();
+  const initialDraft = initialStored.studentForms[student.id] ?? DEFAULT_STUDENT_DRAFT;
+  const initialCustomMoods = initialStored.customMoodsByStudent[student.id] ?? [];
+
+  const [customMoods, setCustomMoods] = useState<MoodOption[]>(initialCustomMoods);
+  const [isMoodAdderOpen, setIsMoodAdderOpen] = useState<boolean>(false);
+  const [selectedPresetCategory, setSelectedPresetCategory] =
+    useState<MoodPresetCategory>('기쁨·신남');
+  const [chosenPreset, setChosenPreset] = useState<AddableMoodPreset>(ADDABLE_MOOD_PRESETS[0]);
+  const [customMoodLabel, setCustomMoodLabel] = useState<string>(ADDABLE_MOOD_PRESETS[0].label);
+  const [customMoodError, setCustomMoodError] = useState<string>('');
 
   const [selectedMoodId, setSelectedMoodId] = useState<MoodId | null>(initialDraft.selectedMoodId);
   const [moodReason, setMoodReason] = useState(initialDraft.moodReason);
@@ -61,13 +99,31 @@ export function StudentMorningAndCounseling({
 
   const [topic, setTopic] = useState<CounselingTopic>(initialDraft.topic);
   const [preferredTime, setPreferredTime] = useState<string>(initialDraft.preferredTime);
+  const defaultWeekday = getNearestWeekdayIsoDate(activeDate);
+  const [scheduledDate, setScheduledDate] = useState<string>(
+    initialDraft.scheduledDate && isWeekdayIsoDate(initialDraft.scheduledDate)
+      ? initialDraft.scheduledDate
+      : defaultWeekday
+  );
+  const [dateNotice, setDateNotice] = useState<string>('');
   const [counselingMessage, setCounselingMessage] = useState(initialDraft.counselingMessage);
   const [counselingError, setCounselingError] = useState('');
+
+  const upcomingWeekdays = getUpcomingWeekdays(
+    activeDate >= getTodayIsoDate() ? activeDate : getTodayIsoDate(),
+    5
+  );
+
+  const allMoodOptions: MoodOption[] = [...MOOD_OPTIONS, ...customMoods];
 
   useEffect(() => {
     const current = loadDrafts();
     saveDrafts({
       ...current,
+      customMoodsByStudent: {
+        ...current.customMoodsByStudent,
+        [student.id]: customMoods,
+      },
       studentForms: {
         ...current.studentForms,
         [student.id]: {
@@ -76,17 +132,20 @@ export function StudentMorningAndCounseling({
           messageToTeacher,
           topic,
           preferredTime,
+          scheduledDate,
           counselingMessage,
         },
       },
     });
   }, [
     student.id,
+    customMoods,
     selectedMoodId,
     moodReason,
     messageToTeacher,
     topic,
     preferredTime,
+    scheduledDate,
     counselingMessage,
   ]);
 
@@ -95,9 +154,55 @@ export function StudentMorningAndCounseling({
   const myGreetingsOnActiveDate = myGreetings.filter((item) => item.date === activeDate);
   const myCounselings = counselingRequests.filter((item) => item.studentId === student.id);
 
+  const handleSelectPreset = (preset: AddableMoodPreset) => {
+    setChosenPreset(preset);
+    setCustomMoodLabel(preset.label);
+    if (customMoodError) setCustomMoodError('');
+  };
+
+  const handleAddCustomMood = () => {
+    const cleanLabel = customMoodLabel.trim().slice(0, 20);
+    if (!cleanLabel) {
+      setCustomMoodError('감정 이름을 1글자 이상 입력해 주세요.');
+      return;
+    }
+
+    const existing = allMoodOptions.find(
+      (m) => m.emoji === chosenPreset.emoji && m.label === cleanLabel
+    );
+    if (existing) {
+      setSelectedMoodId(existing.id);
+      setIsMoodAdderOpen(false);
+      setCustomMoodError('');
+      setGreetingError('');
+      return;
+    }
+
+    const newId = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const newMood: MoodOption = {
+      id: newId,
+      emoji: chosenPreset.emoji,
+      label: cleanLabel,
+      isCustom: true,
+    };
+
+    setCustomMoods((prev) => [...prev, newMood]);
+    setSelectedMoodId(newId);
+    setIsMoodAdderOpen(false);
+    setCustomMoodError('');
+    setGreetingError('');
+  };
+
+  const handleRemoveCustomMood = (moodId: string) => {
+    setCustomMoods((prev) => prev.filter((m) => m.id !== moodId));
+    if (selectedMoodId === moodId) {
+      setSelectedMoodId(null);
+    }
+  };
+
   const handleMorningGreetingSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const chosenMood = MOOD_OPTIONS.find((m) => m.id === selectedMoodId);
+    const chosenMood = allMoodOptions.find((m) => m.id === selectedMoodId);
     if (!chosenMood) {
       setGreetingError('오늘의 기분 이모티콘을 먼저 선택해 주세요.');
       return;
@@ -121,8 +226,28 @@ export function StudentMorningAndCounseling({
     setMessageToTeacher('');
   };
 
+  const handleCounselingDateChange = (nextDate: string) => {
+    if (!nextDate) return;
+    if (!isWeekdayIsoDate(nextDate)) {
+      const snapped = getNearestWeekdayIsoDate(nextDate);
+      setScheduledDate(snapped);
+      setDateNotice(
+        `토·일요일은 상담 날짜로 고를 수 없어 가장 가까운 평일(${formatKoreanDate(snapped)})로 맞추었어요.`
+      );
+      return;
+    }
+    setDateNotice('');
+    setScheduledDate(nextDate);
+    if (counselingError) setCounselingError('');
+  };
+
   const handleCounselingSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!isWeekdayIsoDate(scheduledDate)) {
+      setCounselingError('상담 날짜는 월~금 평일 중에서 선택해 주세요.');
+      return;
+    }
+
     const trimmedMsg = counselingMessage.trim();
     if (!trimmedMsg) {
       setCounselingError('선생님께 전하고 싶은 이야기를 간단히 적어 주세요.');
@@ -130,9 +255,14 @@ export function StudentMorningAndCounseling({
     }
 
     setCounselingError('');
-    onSubmitCounseling(student.id, topic, preferredTime, trimmedMsg);
+    setDateNotice('');
+    onSubmitCounseling(student.id, topic, preferredTime, scheduledDate, trimmedMsg);
     setCounselingMessage('');
   };
+
+  const filteredPresets = ADDABLE_MOOD_PRESETS.filter(
+    (preset) => preset.category === selectedPresetCategory
+  );
 
   return (
     <section
@@ -180,33 +310,161 @@ export function StudentMorningAndCounseling({
         </div>
 
         <form onSubmit={handleMorningGreetingSubmit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-bold text-slate-900">
-              1. 오늘의 기분을 이모티콘으로 선택해요
-            </span>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-bold text-slate-900">
+                1. 오늘의 기분을 이모티콘으로 선택해요
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsMoodAdderOpen((prev) => !prev)}
+                aria-expanded={isMoodAdderOpen}
+                className="inline-flex items-center gap-1 min-h-8 px-3 py-1 text-xs font-semibold text-[#0369A1] bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {isMoodAdderOpen ? (
+                  <>
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>추가 닫기</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>감정 이모티콘 추가</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {isMoodAdderOpen && (
+              <div className="rounded-2xl bg-[#F0F9FF]/70 border border-[#BAE6FD] p-4 flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#0C4A6E]">
+                    <Sparkles className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
+                    <span>추가 가능한 감정 이모티콘을 골라 보세요</span>
+                  </div>
+                </div>
+
+                {/* Category tabs */}
+                <div
+                  role="group"
+                  aria-label="감정 이모티콘 종류"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {PRESET_CATEGORIES.map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => setSelectedPresetCategory(category)}
+                      aria-pressed={selectedPresetCategory === category}
+                      className={`min-h-8 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                        selectedPresetCategory === category
+                          ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Preset Emoticon Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {filteredPresets.map((preset) => {
+                    const isChosen = chosenPreset.id === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleSelectPreset(preset)}
+                        aria-pressed={isChosen}
+                        className={`min-h-12 px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-colors cursor-pointer ${
+                          isChosen
+                            ? 'bg-white border-[#0284C7] ring-2 ring-[#0284C7]/25 text-[#0C4A6E] font-bold'
+                            : 'bg-white/90 border-slate-200 text-slate-700 hover:bg-white font-medium'
+                        }`}
+                      >
+                        <span className="text-xl leading-none shrink-0" aria-hidden="true">
+                          {preset.emoji}
+                        </span>
+                        <span className="text-xs truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Customizable label + Add button */}
+                <div className="flex flex-col sm:flex-row sm:items-end gap-2 pt-1 border-t border-[#BAE6FD]/70">
+                  <div className="flex-1 flex flex-col gap-1">
+                    <label
+                      htmlFor="custom-mood-label-input"
+                      className="text-xs font-semibold text-[#0C4A6E]"
+                    >
+                      선택한 이모티콘 ({chosenPreset.emoji}) 이름 (직접 바꿀 수 있어요)
+                    </label>
+                    <input
+                      id="custom-mood-label-input"
+                      type="text"
+                      maxLength={20}
+                      value={customMoodLabel}
+                      onChange={(e) => {
+                        setCustomMoodLabel(e.target.value);
+                        if (customMoodError) setCustomMoodError('');
+                      }}
+                      placeholder="예: 체육대회 설렘!"
+                      className="w-full min-h-10 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomMood}
+                    className="inline-flex items-center justify-center gap-1 min-h-10 px-4 py-2 text-xs font-semibold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>이모티콘 추가하기</span>
+                  </button>
+                </div>
+
+                {customMoodError && (
+                  <p className="text-xs font-semibold text-red-700">{customMoodError}</p>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {MOOD_OPTIONS.map((mood) => {
+              {allMoodOptions.map((mood) => {
                 const isActive = selectedMoodId === mood.id;
                 return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMoodId(mood.id);
-                      if (greetingError) setGreetingError('');
-                    }}
-                    aria-pressed={isActive}
-                    className={`min-h-14 px-3 py-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
-                      isActive
-                        ? 'bg-[#E0F2FE] border-[#0284C7] text-[#0C4A6E] font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 font-medium'
-                    }`}
-                  >
-                    <span className="text-2xl leading-none" aria-hidden="true">
-                      {mood.emoji}
-                    </span>
-                    <span className="text-xs whitespace-nowrap">{mood.label}</span>
-                  </button>
+                  <div key={mood.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMoodId(mood.id);
+                        if (greetingError) setGreetingError('');
+                      }}
+                      aria-pressed={isActive}
+                      className={`w-full min-h-14 px-3 py-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                        isActive
+                          ? 'bg-[#E0F2FE] border-[#0284C7] text-[#0C4A6E] font-bold'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 font-medium'
+                      }`}
+                    >
+                      <span className="text-2xl leading-none" aria-hidden="true">
+                        {mood.emoji}
+                      </span>
+                      <span className="text-xs truncate max-w-full">{mood.label}</span>
+                    </button>
+                    {mood.isCustom && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomMood(mood.id)}
+                        aria-label={`${mood.label} 추가 이모티콘 삭제`}
+                        title="추가한 이모티콘 지우기"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-300 flex items-center justify-center shadow-xs cursor-pointer"
+                      >
+                        <X className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -361,16 +619,65 @@ export function StudentMorningAndCounseling({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="counseling-date-input" className="text-sm font-bold text-slate-900">
+                원하는 평일 날짜 (월~금)
+              </label>
+              <span className="text-xs font-semibold text-[#4F46E5] tabular-nums">
+                선택됨: {formatKoreanDate(scheduledDate)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {upcomingWeekdays.map((wd) => {
+                const isSelected = scheduledDate === wd.isoDate;
+                return (
+                  <button
+                    key={wd.isoDate}
+                    type="button"
+                    onClick={() => handleCounselingDateChange(wd.isoDate)}
+                    aria-pressed={isSelected}
+                    className={`min-h-9 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                      isSelected
+                        ? 'bg-[#4F46E5] text-white border-[#4F46E5]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {wd.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <span className="text-xs text-slate-500 whitespace-nowrap">다른 평일 직접 고르기:</span>
+              <input
+                id="counseling-date-input"
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => handleCounselingDateChange(e.target.value)}
+                className="sm:w-52 min-h-10 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              />
+            </div>
+
+            {dateNotice && (
+              <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                {dateNotice}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
             <span className="text-sm font-bold text-slate-900">원하는 시간</span>
-            <div className="flex flex-wrap gap-2">
-              {PREFERRED_TIMES.map((timeOption) => (
+            <div className="flex flex-wrap gap-1.5">
+              {COUNSELING_PREFERRED_TIMES.map((timeOption) => (
                 <button
                   key={timeOption}
                   type="button"
                   onClick={() => setPreferredTime(timeOption)}
                   aria-pressed={preferredTime === timeOption}
-                  className={`min-h-10 px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  className={`min-h-10 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                     preferredTime === timeOption
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -413,12 +720,20 @@ export function StudentMorningAndCounseling({
 
         {/* Student's own counseling requests */}
         <div className="pt-4 border-t border-slate-100 flex flex-col gap-3">
-          <h3 className="text-sm font-bold text-slate-800">
-            나의 상담 신청 내역 ({myCounselings.length})
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-800">
+              나의 상담 신청 내역 ({myCounselings.length})
+            </h3>
+            <a
+              href="#greeting-calendar"
+              className="text-xs font-semibold text-[#4F46E5] hover:underline whitespace-nowrap"
+            >
+              달력에서 상담 일정 보기
+            </a>
+          </div>
           {myCounselings.length === 0 ? (
             <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
-              아직 신청한 상담이 없어요. 도움이 필요할 때 언제든 신청해 주세요.
+              아직 신청한 상담이 없어요. 도움이 필요할 때 평일 날짜를 골라 언제든 신청해 주세요.
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
@@ -443,13 +758,13 @@ export function StudentMorningAndCounseling({
                       {req.status === 'completed'
                         ? '상담 완료'
                         : req.status === 'confirmed'
-                        ? '선생님 확인 완료'
-                        : '신청 완료 (대기 중)'}
+                        ? '선생님 수락 완료 (달력 저장됨)'
+                        : '수락 대기 중'}
                     </span>
                   </div>
                   <p className="text-sm text-slate-800">{req.message}</p>
                   <p className="text-xs text-slate-500 tabular-nums">
-                    {req.createdAt} 신청
+                    상담 날짜: {formatKoreanDate(req.scheduledDate)} · {req.createdAt} 신청
                     {req.status === 'completed' && req.completedAt
                       ? ` · ${req.completedAt} 상담 완료`
                       : ''}

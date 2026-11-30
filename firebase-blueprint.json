@@ -94,14 +94,16 @@
         },
         "moodId": {
           "type": "string",
-          "description": "Mood identifier.",
-          "enum": ["happy", "excited", "calm", "sleepy", "okay", "sad", "angry", "worried"]
+          "description": "Mood identifier (default or student-added emotion).",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 40
         },
         "moodEmoji": {
           "type": "string",
           "description": "Emoji representing the selected mood.",
           "minLength": 1,
-          "maxLength": 10
+          "maxLength": 16
         },
         "moodLabel": {
           "type": "string",
@@ -200,6 +202,13 @@
           "minLength": 1,
           "maxLength": 30
         },
+        "scheduledDate": {
+          "type": "string",
+          "description": "Preferred or scheduled counseling date in YYYY-MM-DD format.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
         "message": {
           "type": "string",
           "description": "Message from student to teacher.",
@@ -240,6 +249,7 @@
         "authorUid",
         "topic",
         "preferredTime",
+        "scheduledDate",
         "message",
         "timeLabel",
         "status",

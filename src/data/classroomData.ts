@@ -1,4 +1,10 @@
-import type { CharacterTheme, CouponCatalogItem, MoodOption, Student } from '../types/classroom';
+import type {
+  AddableMoodPreset,
+  CharacterTheme,
+  CouponCatalogItem,
+  MoodOption,
+  Student,
+} from '../types/classroom';
 
 export const CHARACTER_THEMES: Record<'minjun' | 'seoa' | 'jiwoo' | 'hajun', CharacterTheme> = {
   minjun: {
@@ -175,3 +181,36 @@ export const MOOD_OPTIONS: MoodOption[] = [
   { id: 'angry', emoji: '😠', label: '화나요' },
   { id: 'worried', emoji: '😟', label: '걱정돼요' },
 ];
+
+export const ADDABLE_MOOD_PRESETS: AddableMoodPreset[] = [
+  { id: 'preset-thrilled', emoji: '🥳', label: '설레요', category: '기쁨·신남' },
+  { id: 'preset-grateful', emoji: '🥰', label: '감사해요', category: '기쁨·신남' },
+  { id: 'preset-confident', emoji: '😎', label: '자신감 넘쳐요', category: '기쁨·신남' },
+  { id: 'preset-warm', emoji: '🤗', label: '따뜻해요', category: '기쁨·신남' },
+  { id: 'preset-funny', emoji: '😆', label: '웃겨요', category: '기쁨·신남' },
+  { id: 'preset-energetic', emoji: '💪', label: '힘이 나요', category: '기쁨·신남' },
+
+  { id: 'preset-curious', emoji: '🤔', label: '궁금해요', category: '차분·궁금' },
+  { id: 'preset-focused', emoji: '🤓', label: '집중돼요', category: '차분·궁금' },
+  { id: 'preset-proud', emoji: '😇', label: '뿌듯해요', category: '차분·궁금' },
+  { id: 'preset-cheering', emoji: '🫶', label: '응원해요', category: '차분·궁금' },
+
+  { id: 'preset-yawn', emoji: '🥱', label: '피곤해요', category: '피곤·몸 상태' },
+  { id: 'preset-sick', emoji: '🤒', label: '몸이 아파요', category: '피곤·몸 상태' },
+  { id: 'preset-dizzy', emoji: '😵', label: '어지러워요', category: '피곤·몸 상태' },
+  { id: 'preset-drained', emoji: '🫠', label: '지쳐요', category: '피곤·몸 상태' },
+
+  { id: 'preset-hurt', emoji: '🥺', label: '서운해요', category: '서운·긴장' },
+  { id: 'preset-shy', emoji: '😳', label: '부끄러워요', category: '서운·긴장' },
+  { id: 'preset-nervous', emoji: '😰', label: '긴장돼요', category: '서운·긴장' },
+  { id: 'preset-crying', emoji: '😭', label: '울고 싶어요', category: '서운·긴장' },
+  { id: 'preset-unfair', emoji: '😤', label: '억울해요', category: '서운·긴장' },
+  { id: 'preset-quiet', emoji: '😶', label: '말수가 적어요', category: '서운·긴장' },
+];
+
+export const COUNSELING_PREFERRED_TIMES = [
+  '쉬는시간',
+  '점심시간',
+  '방과 후',
+  '언제든 좋아요',
+] as const;

@@ -3,6 +3,7 @@ import type {
   CounselingRequest,
   CounselingTopic,
   MoodId,
+  MoodOption,
   MorningGreeting,
   Student,
   ViewMode,
@@ -35,13 +36,15 @@ export interface StudentFormDraft {
   messageToTeacher: string;
   topic: CounselingTopic;
   preferredTime: string;
+  scheduledDate?: string;
   counselingMessage: string;
 }
 
 export interface PersistedDrafts {
   studentForms: Record<string, StudentFormDraft>;
+  customMoodsByStudent: Record<string, MoodOption[]>;
   teacherReplies: Record<string, string>;
-  teacherTab: 'overview' | 'settings';
+  teacherTab: 'overview' | 'counseling-calendar' | 'settings';
 }
 
 function isValidIsoDate(value: unknown): value is string {
@@ -176,16 +179,26 @@ export function loadDrafts(): PersistedDrafts {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
+        const teacherTab =
+          parsed.teacherTab === 'settings'
+            ? 'settings'
+            : parsed.teacherTab === 'counseling-calendar'
+            ? 'counseling-calendar'
+            : 'overview';
         return {
           studentForms:
             parsed.studentForms && typeof parsed.studentForms === 'object'
               ? parsed.studentForms
               : {},
+          customMoodsByStudent:
+            parsed.customMoodsByStudent && typeof parsed.customMoodsByStudent === 'object'
+              ? parsed.customMoodsByStudent
+              : {},
           teacherReplies:
             parsed.teacherReplies && typeof parsed.teacherReplies === 'object'
               ? parsed.teacherReplies
               : {},
-          teacherTab: parsed.teacherTab === 'settings' ? 'settings' : 'overview',
+          teacherTab,
         };
       }
     }
@@ -195,6 +208,7 @@ export function loadDrafts(): PersistedDrafts {
 
   return {
     studentForms: {},
+    customMoodsByStudent: {},
     teacherReplies: {},
     teacherTab: 'overview',
   };

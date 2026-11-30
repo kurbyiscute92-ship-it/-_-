@@ -60,8 +60,8 @@ service cloud.firestore {
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 30
         && isValidId(data.authorUid)
         && isValidDateString(data.date)
-        && data.moodId is string && data.moodId in ['happy', 'excited', 'calm', 'sleepy', 'okay', 'sad', 'angry', 'worried']
-        && data.moodEmoji is string && data.moodEmoji.size() >= 1 && data.moodEmoji.size() <= 10
+        && isValidId(data.moodId) && data.moodId.size() <= 40
+        && data.moodEmoji is string && data.moodEmoji.size() >= 1 && data.moodEmoji.size() <= 16
         && data.moodLabel is string && data.moodLabel.size() >= 1 && data.moodLabel.size() <= 20
         && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500
         && data.messageToTeacher is string && data.messageToTeacher.size() <= 500
@@ -80,7 +80,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'studentId', 'studentName', 'authorUid', 'topic',
-          'preferredTime', 'message', 'timeLabel', 'status',
+          'preferredTime', 'scheduledDate', 'message', 'timeLabel', 'status',
           'completedTimeLabel', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.studentId)
@@ -88,6 +88,7 @@ service cloud.firestore {
         && isValidId(data.authorUid)
         && data.topic is string && data.topic in ['친구 고민', '공부·숙제', '마음 이야기', '기타']
         && data.preferredTime is string && data.preferredTime.size() >= 1 && data.preferredTime.size() <= 30
+        && (!('scheduledDate' in data) || isValidDateString(data.scheduledDate))
         && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
         && data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20
         && data.status is string && data.status in ['pending', 'confirmed', 'completed']
@@ -155,6 +156,8 @@ service cloud.firestore {
       allow list: if true;
       allow create: if isValidId(requestId)
         && isValidCounselingRequest(incoming())
+        && 'scheduledDate' in incoming()
+        && isValidDateString(incoming().scheduledDate)
         && incoming().status == 'pending'
         && incoming().completedTimeLabel == ''
         && incoming().createdAt == request.time
@@ -162,7 +165,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/students/$(incoming().studentId));
       allow update: if isValidId(requestId)
         && isValidCounselingRequest(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedTimeLabel', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedTimeLabel', 'scheduledDate', 'preferredTime', 'updatedAt'])
         && incoming().createdAt == existing().createdAt
         && incoming().authorUid == existing().authorUid
         && incoming().studentId == existing().studentId

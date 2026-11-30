@@ -11,7 +11,7 @@ export function HeaderBar({ isStudentLink, hasConnectedStudent }: HeaderBarProps
           href="#top"
           className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] rounded-md"
         >
-          학급경영
+          마음 기록장
         </a>
 
         {(!isStudentLink || hasConnectedStudent) && (
@@ -49,7 +49,7 @@ export function HeaderBar({ isStudentLink, hasConnectedStudent }: HeaderBarProps
         )}
 
         <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
-          {isStudentLink ? '학생용 접속 화면' : '교사용 관리 · 우리 반 기록장'}
+          {isStudentLink ? '학생용 접속 화면' : '교사용 관리 · 우리 반 마음 기록장'}
         </span>
       </div>
     </header>

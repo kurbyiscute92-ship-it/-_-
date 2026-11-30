@@ -46,7 +46,7 @@ import type {
   Student,
   ViewMode,
 } from './types/classroom';
-import { formatKoreanDate, getTodayIsoDate } from './utils/dateUtils';
+import { formatKoreanDate, getTodayIsoDate, msToLocalIsoDate } from './utils/dateUtils';
 import { clearAllStoredData } from './utils/storage';
 import { getRoleFromUrl } from './utils/urlLinks';
 
@@ -299,17 +299,23 @@ export default function App() {
         const items = snap.docs
           .map((docSnap) => {
             const data = docSnap.data();
+            const createdMs = timestampToMs(data.createdAt);
+            const rawScheduled =
+              typeof data.scheduledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.scheduledDate)
+                ? data.scheduledDate
+                : msToLocalIsoDate(createdMs, getTodayIsoDate());
             return {
               id: docSnap.id,
               studentId: String(data.studentId ?? ''),
               studentName: String(data.studentName ?? ''),
               topic: (data.topic ?? '마음 이야기') as CounselingTopic,
               preferredTime: String(data.preferredTime ?? '쉬는시간'),
+              scheduledDate: rawScheduled,
               message: String(data.message ?? ''),
               createdAt: String(data.timeLabel ?? ''),
               status: (data.status ?? 'pending') as CounselingStatus,
               completedAt: data.completedTimeLabel ? String(data.completedTimeLabel) : undefined,
-              createdAtMs: timestampToMs(data.createdAt),
+              createdAtMs: createdMs,
             };
           })
           .sort((a, b) => b.createdAtMs - a.createdAtMs);
@@ -508,6 +514,9 @@ export default function App() {
     if (!cleanReason) return;
 
     const greetingId = `greeting-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const safeMoodId = (mood.id.replace(/[^a-zA-Z0-9_-]/g, '') || 'custom').slice(0, 40);
+    const safeMoodEmoji = mood.emoji.slice(0, 16) || '😊';
+    const safeMoodLabel = mood.label.trim().slice(0, 20) || '오늘의 기분';
 
     try {
       await setDoc(doc(db, 'morningGreetings', greetingId), {
@@ -515,9 +524,9 @@ export default function App() {
         studentName: targetStudent.name.slice(0, 30),
         authorUid: 'classroom',
         date: activeDate,
-        moodId: mood.id,
-        moodEmoji: mood.emoji.slice(0, 10),
-        moodLabel: mood.label.slice(0, 20),
+        moodId: safeMoodId,
+        moodEmoji: safeMoodEmoji,
+        moodLabel: safeMoodLabel,
         reason: cleanReason,
         messageToTeacher: messageToTeacher.trim().slice(0, 500),
         timeLabel: formatTimeNow(),
@@ -570,6 +579,7 @@ export default function App() {
     studentId: string,
     topic: CounselingTopic,
     preferredTime: string,
+    scheduledDate: string,
     message: string
   ) => {
     const targetStudent = students.find((s) => s.id === studentId);
@@ -578,6 +588,7 @@ export default function App() {
     const cleanMessage = message.trim().slice(0, 1000);
     if (!cleanMessage) return;
 
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) ? scheduledDate : activeDate;
     const requestId = `counseling-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     try {
@@ -587,6 +598,7 @@ export default function App() {
         authorUid: 'classroom',
         topic,
         preferredTime: preferredTime.slice(0, 30),
+        scheduledDate: cleanDate,
         message: cleanMessage,
         timeLabel: formatTimeNow(),
         status: 'pending',
@@ -596,7 +608,7 @@ export default function App() {
       });
       showNotice(
         'success',
-        `${targetStudent.name} 학생의 상담 신청이 안전하게 저장되었어요. (다른 친구 화면에는 보이지 않아요)`
+        `${targetStudent.name} 학생의 ${formatKoreanDate(cleanDate)} 상담 신청이 안전하게 저장되었어요. (다른 친구 화면에는 보이지 않아요)`
       );
     } catch (err) {
       try {
@@ -622,13 +634,80 @@ export default function App() {
       });
       showNotice(
         status === 'completed' ? 'success' : 'info',
-        `${targetReq.studentName} 학생의 상담 신청을 '${
-          status === 'completed' ? '상담 완료' : '확인 완료'
-        }' 상태로 변경했어요.`
+        status === 'completed'
+          ? `${targetReq.studentName} 학생의 상담을 '상담 완료' 처리했어요.`
+          : `${targetReq.studentName} 학생의 ${formatKoreanDate(targetReq.scheduledDate)} 상담을 수락해 교사·학생 달력에 저장했어요.`
       );
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.UPDATE, `counselingRequests/${requestId}`);
+      } catch (wrapped) {
+        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  };
+
+  const handleUpdateCounselingSchedule = async (
+    requestId: string,
+    scheduledDate: string,
+    preferredTime: string
+  ) => {
+    const targetReq = counselingRequests.find((c) => c.id === requestId);
+    if (!targetReq || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate)) return;
+
+    const cleanTime = preferredTime.trim().slice(0, 30) || '쉬는시간';
+
+    try {
+      await updateDoc(doc(db, 'counselingRequests', requestId), {
+        scheduledDate,
+        preferredTime: cleanTime,
+        updatedAt: serverTimestamp(),
+      });
+      showNotice(
+        'success',
+        `${targetReq.studentName} 학생의 상담 일정을 ${formatKoreanDate(scheduledDate)} (${cleanTime})로 변경했어요.`
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `counselingRequests/${requestId}`);
+      } catch (wrapped) {
+        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  };
+
+  const handleConnectByInput = async (studentNumber: number, studentName: string) => {
+    const cleanName = studentName.trim().slice(0, 30);
+    const validNumber = Math.min(999, Math.max(1, Math.floor(studentNumber)));
+    if (!cleanName) return;
+
+    const existing = students.find(
+      (s) => s.number === validNumber && s.name.trim() === cleanName
+    );
+    if (existing) {
+      setConnectedStudentId(existing.id);
+      showNotice('info', `${existing.number}번 ${existing.name} 학생으로 접속했어요.`);
+      return;
+    }
+
+    const newId = `student-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const autoChar =
+      CHARACTER_THEME_OPTIONS[(validNumber - 1) % CHARACTER_THEME_OPTIONS.length] ??
+      CHARACTER_THEME_OPTIONS[0];
+
+    try {
+      await setDoc(doc(db, 'students', newId), {
+        name: cleanName,
+        number: validNumber,
+        characterId: autoChar.id,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setConnectedStudentId(newId);
+      showNotice('success', `${validNumber}번 ${cleanName} 학생으로 등록하고 접속했어요.`);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.CREATE, `students/${newId}`);
       } catch (wrapped) {
         setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
       }
@@ -848,31 +927,10 @@ export default function App() {
           </section>
         ) : effectiveViewMode === 'student' ? (
           isStudentLink && !selectedStudent ? (
-            students.length > 0 ? (
-              <StudentConnectScreen
-                students={students}
-                activeDate={activeDate}
-                onConnect={(studentId) => {
-                  const chosen = students.find((s) => s.id === studentId);
-                  setConnectedStudentId(studentId);
-                  if (chosen) {
-                    showNotice(
-                      'info',
-                      `${chosen.number}번 ${chosen.name} 학생으로 접속했어요.`
-                    );
-                  }
-                }}
-              />
-            ) : (
-              <section className="rounded-2xl bg-white border border-slate-200 p-8 text-center flex flex-col gap-2">
-                <h2 className="text-lg font-bold text-slate-900">
-                  아직 선생님이 학생 명단을 준비 중이에요
-                </h2>
-                <p className="text-sm text-slate-600">
-                  선생님이 학생 명단을 등록하시면 바로 번호와 이름을 선택해 접속할 수 있어요.
-                </p>
-              </section>
-            )
+            <StudentConnectScreen
+              activeDate={activeDate}
+              onConnectByInput={handleConnectByInput}
+            />
           ) : selectedStudent ? (
             <>
               {isStudentLink ? (
@@ -968,6 +1026,7 @@ export default function App() {
                 mode="student"
                 activeDate={activeDate}
                 greetings={selectedStudentGreetings}
+                counselings={selectedStudentCounselings}
                 selectedStudentName={selectedStudent.name}
               />
             </>
@@ -994,6 +1053,7 @@ export default function App() {
             onDeleteStudent={handleDeleteStudent}
             onCheckMorningGreeting={handleCheckMorningGreeting}
             onUpdateCounselingStatus={handleUpdateCounselingStatus}
+            onUpdateCounselingSchedule={handleUpdateCounselingSchedule}
             onRequestResetAll={() => setIsResetModalOpen(true)}
           />
         )}

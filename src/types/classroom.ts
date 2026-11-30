@@ -64,20 +64,22 @@ export interface Student {
   coupons: OwnedCoupon[];
 }
 
-export type MoodId =
-  | 'happy'
-  | 'excited'
-  | 'calm'
-  | 'sleepy'
-  | 'okay'
-  | 'sad'
-  | 'angry'
-  | 'worried';
+export type MoodId = string;
+
+export type MoodPresetCategory = '기쁨·신남' | '차분·궁금' | '피곤·몸 상태' | '서운·긴장';
 
 export interface MoodOption {
   id: MoodId;
   emoji: string;
   label: string;
+  isCustom?: boolean;
+}
+
+export interface AddableMoodPreset {
+  id: string;
+  emoji: string;
+  label: string;
+  category: MoodPresetCategory;
 }
 
 export interface MorningGreeting {
@@ -104,6 +106,7 @@ export interface CounselingRequest {
   studentName: string;
   topic: CounselingTopic;
   preferredTime: string;
+  scheduledDate: string; // YYYY-MM-DD
   message: string;
   createdAt: string;
   status: CounselingStatus;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Calendar,
+  CalendarClock,
   Check,
   CheckCircle2,
   HeartHandshake,
@@ -20,6 +21,7 @@ import type {
 import { formatKoreanDate } from '../utils/dateUtils';
 import { loadDrafts, saveDrafts } from '../utils/storage';
 import { CharacterAvatar } from './CharacterAvatar';
+import { CounselingScheduleCalendar } from './CounselingScheduleCalendar';
 import { MorningGreetingCalendar } from './MorningGreetingCalendar';
 import { ShareLinksCard } from './ShareLinksCard';
 import { TeacherSettingsPanel } from './TeacherSettingsPanel';
@@ -40,10 +42,15 @@ interface TeacherCareOverviewProps {
   onDeleteStudent: (studentId: string) => void;
   onCheckMorningGreeting: (greetingId: string, replyText: string) => void;
   onUpdateCounselingStatus: (requestId: string, status: CounselingStatus) => void;
+  onUpdateCounselingSchedule: (
+    requestId: string,
+    scheduledDate: string,
+    preferredTime: string
+  ) => void;
   onRequestResetAll: () => void;
 }
 
-type TeacherTab = 'overview' | 'settings';
+type TeacherTab = 'overview' | 'counseling-calendar' | 'settings';
 type CounselingFilter = 'all' | 'active' | 'completed';
 
 export function TeacherCareOverview({
@@ -57,6 +64,7 @@ export function TeacherCareOverview({
   onDeleteStudent,
   onCheckMorningGreeting,
   onUpdateCounselingStatus,
+  onUpdateCounselingSchedule,
   onRequestResetAll,
 }: TeacherCareOverviewProps) {
   const initialDrafts = loadDrafts();
@@ -141,6 +149,21 @@ export function TeacherCareOverview({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'counseling-calendar'}
+            onClick={() => setActiveTab('counseling-calendar')}
+            className={`inline-flex items-center gap-1.5 min-h-10 px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'counseling-calendar'
+                ? 'bg-white text-[#4F46E5] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <CalendarClock className="w-4 h-4" aria-hidden="true" />
+            <span>상담 일정 달력</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'settings'}
             onClick={() => setActiveTab('settings')}
             className={`inline-flex items-center gap-1.5 min-h-10 px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -204,6 +227,14 @@ export function TeacherCareOverview({
           onDeleteStudent={onDeleteStudent}
           onUpdateCounselingStatus={onUpdateCounselingStatus}
           onRequestResetAll={onRequestResetAll}
+        />
+      ) : activeTab === 'counseling-calendar' ? (
+        <CounselingScheduleCalendar
+          activeDate={activeDate}
+          counselingRequests={counselingRequests}
+          students={students}
+          onUpdateCounselingStatus={onUpdateCounselingStatus}
+          onUpdateCounselingSchedule={onUpdateCounselingSchedule}
         />
       ) : (
         <>
@@ -485,45 +516,56 @@ export function TeacherCareOverview({
                         선생님 상담 신청 현황 ({filteredCounselings.length}건)
                       </h2>
                       <p className="text-xs text-slate-600">
-                        상담 완료된 건은 아래 버튼으로 완료 처리할 수 있어요.
+                        상담 완료 처리하거나 달력에서 날짜별로 모아 볼 수 있어요.
                       </p>
                     </div>
                   </div>
 
-                  <div className="inline-flex p-0.5 rounded-lg bg-slate-200/70 self-start sm:self-auto shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
                     <button
                       type="button"
-                      onClick={() => setCounselingFilter('all')}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        counselingFilter === 'all'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      onClick={() => setActiveTab('counseling-calendar')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      전체
+                      <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>달력으로 보기</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setCounselingFilter('active')}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        counselingFilter === 'active'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      미완료
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCounselingFilter('completed')}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        counselingFilter === 'completed'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      완료됨
-                    </button>
+
+                    <div className="inline-flex p-0.5 rounded-lg bg-slate-200/70 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCounselingFilter('all')}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          counselingFilter === 'all'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        전체
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCounselingFilter('active')}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          counselingFilter === 'active'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        미완료
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCounselingFilter('completed')}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          counselingFilter === 'completed'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        완료됨
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -557,7 +599,8 @@ export function TeacherCareOverview({
                                   <span className="text-[#4F46E5]">{req.topic}</span>
                                 </p>
                                 <p className="text-xs text-slate-500 tabular-nums">
-                                  희망: {req.preferredTime} · {req.createdAt} 신청
+                                  {formatKoreanDate(req.scheduledDate)} · {req.preferredTime} 희망 ·{' '}
+                                  {req.createdAt} 신청
                                   {req.status === 'completed' && req.completedAt
                                     ? ` · ${req.completedAt} 완료`
                                     : ''}
@@ -577,8 +620,8 @@ export function TeacherCareOverview({
                               {req.status === 'completed'
                                 ? '상담 완료'
                                 : req.status === 'confirmed'
-                                ? '확인 완료'
-                                : '대기 중'}
+                                ? '수락 완료 (달력 저장)'
+                                : '수락 대기'}
                             </span>
                           </div>
 
@@ -595,7 +638,7 @@ export function TeacherCareOverview({
                                   className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 text-xs font-semibold text-[#0369A1] bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
                                 >
                                   <Check className="w-4 h-4" aria-hidden="true" />
-                                  <span>확인 완료</span>
+                                  <span>상담 수락 (달력 저장)</span>
                                 </button>
                               )}
                               <button
@@ -627,6 +670,15 @@ export function TeacherCareOverview({
               </div>
             </div>
           </section>
+
+          {/* Teacher Monthly Counseling Schedule Calendar */}
+          <CounselingScheduleCalendar
+            activeDate={activeDate}
+            counselingRequests={counselingRequests}
+            students={students}
+            onUpdateCounselingStatus={onUpdateCounselingStatus}
+            onUpdateCounselingSchedule={onUpdateCounselingSchedule}
+          />
 
           {/* Teacher Monthly Morning Greeting Calendar */}
           <MorningGreetingCalendar

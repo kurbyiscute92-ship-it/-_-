@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { MorningGreeting, Student } from '../types/classroom';
+import {
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  HeartHandshake,
+} from 'lucide-react';
+import type { CounselingRequest, MorningGreeting, Student } from '../types/classroom';
 import { buildMonthGrid, formatKoreanDate, formatMonthTitle } from '../utils/dateUtils';
 import { CharacterAvatar } from './CharacterAvatar';
 
@@ -8,6 +15,7 @@ interface MorningGreetingCalendarProps {
   mode: 'student' | 'teacher';
   activeDate: string;
   greetings: MorningGreeting[];
+  counselings?: CounselingRequest[];
   students?: Student[];
   selectedStudentName?: string;
   onCheckMorningGreeting?: (greetingId: string, replyText: string) => void;
@@ -28,6 +36,7 @@ export function MorningGreetingCalendar({
   mode,
   activeDate,
   greetings,
+  counselings = [],
   students = [],
   selectedStudentName,
   onCheckMorningGreeting,
@@ -58,8 +67,26 @@ export function MorningGreetingCalendar({
     greetingsByDate.set(item.date, list);
   }
 
+  // In student mode, only show counseling schedules that the teacher has accepted (confirmed/completed)
+  const acceptedCounselings =
+    mode === 'student'
+      ? counselings.filter((c) => c.status === 'confirmed' || c.status === 'completed')
+      : [];
+  const pendingStudentCounselingCount =
+    mode === 'student' ? counselings.filter((c) => c.status === 'pending').length : 0;
+
+  const counselingsByDate = new Map<string, CounselingRequest[]>();
+  for (const req of acceptedCounselings) {
+    const dateKey = req.scheduledDate || activeDate;
+    const list = counselingsByDate.get(dateKey) ?? [];
+    list.push(req);
+    counselingsByDate.set(dateKey, list);
+  }
+
   const cells = buildMonthGrid(viewYear, viewMonthIdx);
   const selectedDayGreetings = greetingsByDate.get(selectedDate) ?? [];
+  const selectedDayCounselings =
+    mode === 'student' ? (counselingsByDate.get(selectedDate) ?? []) : [];
 
   const handlePrevMonth = () => {
     const prev = new Date(viewYear, viewMonthIdx - 1, 1);
@@ -110,12 +137,12 @@ export function MorningGreetingCalendar({
               className="text-xl font-bold text-slate-900"
             >
               {mode === 'student'
-                ? `${selectedStudentName ?? '내'}의 아침인사 달력`
+                ? `${selectedStudentName ?? '내'}의 마음 달력 (아침인사 · 상담 일정)`
                 : '날짜별 학생 아침인사 달력'}
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
               {mode === 'student'
-                ? '날짜별로 내가 선택한 기분 이모티콘과 작성한 기록만 달력에서 모아 볼 수 있어요.'
+                ? '날짜별로 내가 선택한 기분 이모티콘과 선생님이 수락한 상담 일정을 달력에서 함께 볼 수 있어요.'
                 : '달력에서 날짜를 누르면 그날 제출된 모든 학생의 기분 이모티콘과 기록을 확인할 수 있어요.'}
             </p>
           </div>
@@ -218,17 +245,23 @@ export function MorningGreetingCalendar({
           <div className="grid grid-cols-7 gap-1.5">
             {cells.map((cell) => {
               const dayGreetings = greetingsByDate.get(cell.isoDate) ?? [];
+              const dayCounselings =
+                mode === 'student' ? (counselingsByDate.get(cell.isoDate) ?? []) : [];
               const isSelected = selectedDate === cell.isoDate;
               const isActiveDate = activeDate === cell.isoDate;
+              const hasAnyCounselingCompleted =
+                dayCounselings.length > 0 && dayCounselings.every((c) => c.status === 'completed');
 
               return (
                 <button
                   key={cell.isoDate}
                   type="button"
                   onClick={() => setSelectedDate(cell.isoDate)}
-                  aria-label={`${formatKoreanDate(cell.isoDate)} 아침인사 ${dayGreetings.length}건`}
+                  aria-label={`${formatKoreanDate(cell.isoDate)} 아침인사 ${dayGreetings.length}건${
+                    dayCounselings.length > 0 ? `, 상담 일정 ${dayCounselings.length}건` : ''
+                  }`}
                   aria-pressed={isSelected}
-                  className={`min-h-[72px] sm:min-h-[82px] rounded-2xl border p-1.5 sm:p-2 flex flex-col items-start justify-between text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                  className={`min-h-[76px] sm:min-h-[86px] rounded-2xl border p-1.5 sm:p-2 flex flex-col items-start justify-between text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
                     isSelected
                       ? 'bg-[#F0F9FF] border-[#0284C7] ring-1 ring-[#0284C7]'
                       : isActiveDate
@@ -257,18 +290,37 @@ export function MorningGreetingCalendar({
                     )}
                   </div>
 
-                  {dayGreetings.length > 0 ? (
+                  {dayGreetings.length > 0 || dayCounselings.length > 0 ? (
                     mode === 'student' ? (
-                      <div className="w-full flex flex-col items-center justify-center pt-0.5">
-                        <span
-                          className="text-xl sm:text-2xl leading-none"
-                          title={dayGreetings[0].moodLabel}
-                        >
-                          {dayGreetings[0].moodEmoji}
-                        </span>
-                        {dayGreetings.length > 1 && (
-                          <span className="text-[10px] font-semibold text-slate-500 mt-0.5 tabular-nums">
-                            {dayGreetings.length}건
+                      <div className="w-full flex flex-col items-center justify-center gap-0.5 pt-0.5">
+                        {dayGreetings.length > 0 && (
+                          <div className="flex items-center gap-1">
+                            <span
+                              className="text-xl sm:text-2xl leading-none"
+                              title={dayGreetings[0].moodLabel}
+                            >
+                              {dayGreetings[0].moodEmoji}
+                            </span>
+                            {dayGreetings.length > 1 && (
+                              <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                                {dayGreetings.length}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {dayCounselings.length > 0 && (
+                          <span
+                            className={`w-full text-center rounded-md px-1 py-0.5 text-[10px] font-bold truncate border ${
+                              hasAnyCounselingCompleted
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]'
+                            }`}
+                            title={dayCounselings
+                              .map((c) => `${c.topic} (${c.preferredTime})`)
+                              .join(', ')}
+                          >
+                            {hasAnyCounselingCompleted ? '상담완료' : '상담예정'}
+                            {dayCounselings.length > 1 ? ` ${dayCounselings.length}` : ''}
                           </span>
                         )}
                       </div>
@@ -313,7 +365,10 @@ export function MorningGreetingCalendar({
               </h3>
             </div>
             <span className="text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap pt-1">
-              기록 {selectedDayGreetings.length}건
+              아침인사 {selectedDayGreetings.length}건
+              {mode === 'student' && selectedDayCounselings.length > 0
+                ? ` · 상담 ${selectedDayCounselings.length}건`
+                : ''}
             </span>
           </div>
 
@@ -326,20 +381,61 @@ export function MorningGreetingCalendar({
             </p>
           )}
 
-          {selectedDayGreetings.length === 0 ? (
+          {mode === 'student' && selectedDayCounselings.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#4F46E5]">
+                <HeartHandshake className="w-4 h-4" aria-hidden="true" />
+                <span>선생님과 약속된 상담 일정 ({selectedDayCounselings.length}건)</span>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {selectedDayCounselings.map((req) => (
+                  <li
+                    key={req.id}
+                    className="rounded-2xl bg-[#EEF2FF]/70 border border-[#C7D2FE] p-3.5 flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-900">
+                        {req.topic} · {req.preferredTime}
+                      </span>
+                      <span
+                        className={`font-bold whitespace-nowrap ${
+                          req.status === 'completed' ? 'text-emerald-700' : 'text-[#4F46E5]'
+                        }`}
+                      >
+                        {req.status === 'completed' ? '상담 완료' : '선생님 수락 완료 (상담 예정)'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700 bg-white/90 rounded-xl px-3 py-2 border border-[#C7D2FE]/60">
+                      {req.message}
+                    </p>
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      {formatKoreanDate(req.scheduledDate)} · {req.createdAt} 신청
+                      {req.status === 'completed' && req.completedAt
+                        ? ` · ${req.completedAt} 완료`
+                        : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {selectedDayGreetings.length === 0 && selectedDayCounselings.length === 0 ? (
             <div className="rounded-xl bg-white border border-dashed border-slate-300 p-6 text-center">
               <p className="text-sm font-semibold text-slate-700">
-                이 날짜에는 아직 아침인사 기록이 없어요.
+                {mode === 'student'
+                  ? '이 날짜에는 아침인사나 확정된 상담 일정이 없어요.'
+                  : '이 날짜에는 아직 아침인사 기록이 없어요.'}
               </p>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === 'student'
                   ? selectedDate === activeDate
-                    ? '위 아침인사 카드에서 오늘의 기분을 남기면 달력에 이모티콘이 기록됩니다.'
-                    : '다른 날짜를 선택해 지난 아침인사 기록을 확인해 보세요.'
+                    ? '위에서 아침인사를 남기거나, 선생님이 상담을 수락하면 달력에 자동으로 저장됩니다.'
+                    : '다른 날짜를 눌러 지난 기록이나 확정된 상담 일정을 확인해 보세요.'
                   : '학생이 해당 날짜로 아침인사를 제출하면 이곳에 표시됩니다.'}
               </p>
             </div>
-          ) : (
+          ) : selectedDayGreetings.length > 0 ? (
             <ul className="flex flex-col gap-3 max-h-[520px] overflow-y-auto pr-0.5">
               {selectedDayGreetings.map((item) => {
                 const avatar = getStudentAvatar(item.studentId);
@@ -428,6 +524,12 @@ export function MorningGreetingCalendar({
                 );
               })}
             </ul>
+          ) : null}
+
+          {mode === 'student' && pendingStudentCounselingCount > 0 && (
+            <p className="text-xs text-[#4F46E5] bg-[#EEF2FF]/60 border border-[#C7D2FE] rounded-xl px-3.5 py-2.5">
+              선생님 수락을 기다리는 상담 신청이 <strong>{pendingStudentCounselingCount}건</strong> 있어요. 선생님이 수락하시면 내 달력에 자동으로 저장됩니다.
+            </p>
           )}
         </div>
       </div>

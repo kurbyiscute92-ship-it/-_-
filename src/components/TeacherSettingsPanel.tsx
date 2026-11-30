@@ -214,7 +214,7 @@ export function TeacherSettingsPanel({
                     </p>
                     <p className="text-xs text-slate-600 truncate mt-0.5">{req.message}</p>
                     <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                      희망: {req.preferredTime} · {req.createdAt} 신청
+                      {formatKoreanDate(req.scheduledDate)} · {req.preferredTime} 희망 · {req.createdAt} 신청
                     </p>
                   </div>
 
@@ -240,7 +240,8 @@ export function TeacherSettingsPanel({
                     </p>
                     <p className="text-xs text-slate-600 truncate mt-0.5">{req.message}</p>
                     <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                      {req.topic} · {req.completedAt ? `${req.completedAt} 완료` : `${req.createdAt} 신청`}
+                      {formatKoreanDate(req.scheduledDate)} · {req.topic} ·{' '}
+                      {req.completedAt ? `${req.completedAt} 완료` : `${req.createdAt} 신청`}
                     </p>
                   </div>
 
