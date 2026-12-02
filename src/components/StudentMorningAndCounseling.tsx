@@ -13,11 +13,15 @@ import {
 import {
   ADDABLE_MOOD_PRESETS,
   COUNSELING_PREFERRED_TIMES,
+  COUNSELING_TOPICS,
   MOOD_OPTIONS,
+  formatCounselingTargetLabel,
+  formatCounselingTopicLabel,
 } from '../data/classroomData';
 import type {
   AddableMoodPreset,
   CounselingRequest,
+  CounselingTarget,
   CounselingTopic,
   MoodId,
   MoodOption,
@@ -48,14 +52,15 @@ interface StudentMorningAndCounselingProps {
   ) => void;
   onSubmitCounseling: (
     studentId: string,
+    target: CounselingTarget,
     topic: CounselingTopic,
+    customTopic: string,
     preferredTime: string,
     scheduledDate: string,
     message: string
   ) => void;
 }
 
-const TOPICS: CounselingTopic[] = ['친구 고민', '공부·숙제', '마음 이야기', '기타'];
 const PRESET_CATEGORIES: MoodPresetCategory[] = [
   '기쁨·신남',
   '차분·궁금',
@@ -67,7 +72,9 @@ const DEFAULT_STUDENT_DRAFT: StudentFormDraft = {
   selectedMoodId: null,
   moodReason: '',
   messageToTeacher: '',
-  topic: '마음 이야기',
+  counselingTarget: 'teacher',
+  topic: '마음·감정',
+  customTopic: '',
   preferredTime: '쉬는시간',
   counselingMessage: '',
 };
@@ -97,7 +104,13 @@ export function StudentMorningAndCounseling({
   const [messageToTeacher, setMessageToTeacher] = useState(initialDraft.messageToTeacher);
   const [greetingError, setGreetingError] = useState('');
 
-  const [topic, setTopic] = useState<CounselingTopic>(initialDraft.topic);
+  const [counselingTarget, setCounselingTarget] = useState<CounselingTarget>(
+    initialDraft.counselingTarget === 'wee' ? 'wee' : 'teacher'
+  );
+  const [topic, setTopic] = useState<CounselingTopic>(
+    COUNSELING_TOPICS.includes(initialDraft.topic) ? initialDraft.topic : '마음·감정'
+  );
+  const [customTopic, setCustomTopic] = useState<string>(initialDraft.customTopic ?? '');
   const [preferredTime, setPreferredTime] = useState<string>(initialDraft.preferredTime);
   const defaultWeekday = getNearestWeekdayIsoDate(activeDate);
   const [scheduledDate, setScheduledDate] = useState<string>(
@@ -130,7 +143,9 @@ export function StudentMorningAndCounseling({
           selectedMoodId,
           moodReason,
           messageToTeacher,
+          counselingTarget,
           topic,
+          customTopic,
           preferredTime,
           scheduledDate,
           counselingMessage,
@@ -143,7 +158,9 @@ export function StudentMorningAndCounseling({
     selectedMoodId,
     moodReason,
     messageToTeacher,
+    counselingTarget,
     topic,
+    customTopic,
     preferredTime,
     scheduledDate,
     counselingMessage,
@@ -248,16 +265,33 @@ export function StudentMorningAndCounseling({
       return;
     }
 
+    const trimmedCustomTopic = topic === '기타' ? customTopic.trim() : '';
+    if (topic === '기타' && !trimmedCustomTopic) {
+      setCounselingError('기타를 선택한 경우 자세한 상담 주제를 적어 주세요.');
+      return;
+    }
+
     const trimmedMsg = counselingMessage.trim();
     if (!trimmedMsg) {
-      setCounselingError('선생님께 전하고 싶은 이야기를 간단히 적어 주세요.');
+      setCounselingError('전하고 싶은 이야기를 간단히 적어 주세요.');
       return;
     }
 
     setCounselingError('');
     setDateNotice('');
-    onSubmitCounseling(student.id, topic, preferredTime, scheduledDate, trimmedMsg);
+    onSubmitCounseling(
+      student.id,
+      counselingTarget,
+      topic,
+      trimmedCustomTopic,
+      preferredTime,
+      scheduledDate,
+      trimmedMsg
+    );
     setCounselingMessage('');
+    if (topic === '기타') {
+      setCustomTopic('');
+    }
   };
 
   const filteredPresets = ADDABLE_MOOD_PRESETS.filter(
@@ -598,16 +632,65 @@ export function StudentMorningAndCounseling({
         </div>
 
         <form onSubmit={handleCounselingSubmit} className="flex flex-col gap-4">
+          {/* Recipient Selector: Teacher vs Wee Class */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-bold text-slate-900">어디에 상담을 신청할까요?</span>
+            <div
+              role="group"
+              aria-label="상담 신청 대상 선택"
+              className="grid grid-cols-2 gap-2"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setCounselingTarget('teacher');
+                  if (counselingError) setCounselingError('');
+                }}
+                aria-pressed={counselingTarget === 'teacher'}
+                className={`min-h-11 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  counselingTarget === 'teacher'
+                    ? 'bg-[#4F46E5] text-white border-[#4F46E5]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                선생님께 신청
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCounselingTarget('wee');
+                  if (counselingError) setCounselingError('');
+                }}
+                aria-pressed={counselingTarget === 'wee'}
+                className={`min-h-11 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                  counselingTarget === 'wee'
+                    ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                Wee클래스에 신청
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              {counselingTarget === 'wee'
+                ? 'Wee클래스 상담을 선택해도 담임 선생님이 내용을 함께 확인하고 안내해 주셔요.'
+                : '담임 선생님과 조용히 이야기 나누고 싶을 때 선택해 주세요.'}
+            </p>
+          </div>
+
           <div className="flex flex-col gap-2">
             <span className="text-sm font-bold text-slate-900">어떤 이야기를 나누고 싶나요?</span>
-            <div className="flex flex-wrap gap-2">
-              {TOPICS.map((item) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {COUNSELING_TOPICS.map((item) => (
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setTopic(item)}
+                  onClick={() => {
+                    setTopic(item);
+                    if (counselingError) setCounselingError('');
+                  }}
                   aria-pressed={topic === item}
-                  className={`min-h-10 px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  className={`min-h-10 px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                     topic === item
                       ? 'bg-[#4F46E5] text-white border-[#4F46E5]'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -617,6 +700,29 @@ export function StudentMorningAndCounseling({
                 </button>
               ))}
             </div>
+
+            {topic === '기타' && (
+              <div className="flex flex-col gap-1.5 pt-1">
+                <label
+                  htmlFor="counseling-custom-topic-input"
+                  className="text-xs font-bold text-[#4F46E5]"
+                >
+                  기타 상담 주제 자세히 적기
+                </label>
+                <input
+                  id="counseling-custom-topic-input"
+                  type="text"
+                  maxLength={60}
+                  value={customTopic}
+                  onChange={(e) => {
+                    setCustomTopic(e.target.value);
+                    if (counselingError) setCounselingError('');
+                  }}
+                  placeholder="예: 동아리 활동 고민 / 잠을 잘 못 자서 고민이에요"
+                  className="w-full min-h-10 rounded-xl bg-white border border-[#C7D2FE] px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-2.5">
@@ -691,7 +797,7 @@ export function StudentMorningAndCounseling({
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="counseling-message-input" className="text-sm font-bold text-slate-900">
-              선생님께 전할 말
+              {counselingTarget === 'wee' ? 'Wee클래스 상담 전할 말' : '선생님께 전할 말'}
             </label>
             <textarea
               id="counseling-message-input"
@@ -712,9 +818,13 @@ export function StudentMorningAndCounseling({
 
           <button
             type="submit"
-            className="min-h-11 px-5 py-2.5 text-sm font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-xl transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+            className={`min-h-11 px-5 py-2.5 text-sm font-semibold text-white rounded-xl transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
+              counselingTarget === 'wee'
+                ? 'bg-[#0284C7] hover:bg-[#0369A1] focus-visible:ring-[#0284C7]'
+                : 'bg-[#4F46E5] hover:bg-[#4338CA] focus-visible:ring-[#4F46E5]'
+            }`}
           >
-            선생님께 상담 신청하기
+            {counselingTarget === 'wee' ? 'Wee클래스에 상담 신청하기' : '선생님께 상담 신청하기'}
           </button>
         </form>
 
@@ -742,9 +852,10 @@ export function StudentMorningAndCounseling({
                   key={req.id}
                   className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col gap-2"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#4F46E5]">
-                      {req.topic} · {req.preferredTime}
+                      {formatCounselingTargetLabel(req.target)} ·{' '}
+                      {formatCounselingTopicLabel(req.topic, req.customTopic)} · {req.preferredTime}
                     </span>
                     <span
                       className={`font-bold whitespace-nowrap ${
@@ -763,8 +874,20 @@ export function StudentMorningAndCounseling({
                     </span>
                   </div>
                   <p className="text-sm text-slate-800">{req.message}</p>
+                  {req.teacherReply && (
+                    <div className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] px-3.5 py-2.5 text-xs text-slate-800">
+                      <strong className="text-[#4F46E5]">선생님 답장</strong>
+                      {req.teacherReplyAt && (
+                        <span className="text-slate-500 tabular-nums"> · {req.teacherReplyAt}</span>
+                      )}
+                      <p className="mt-1 text-slate-800 leading-relaxed">{req.teacherReply}</p>
+                    </div>
+                  )}
                   <p className="text-xs text-slate-500 tabular-nums">
                     상담 날짜: {formatKoreanDate(req.scheduledDate)} · {req.createdAt} 신청
+                    {req.forwardedToWee
+                      ? ` · Wee클래스 전달 완료${req.forwardedAt ? ` (${req.forwardedAt})` : ''}`
+                      : ''}
                     {req.status === 'completed' && req.completedAt
                       ? ` · ${req.completedAt} 상담 완료`
                       : ''}

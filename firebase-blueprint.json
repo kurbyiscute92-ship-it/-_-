@@ -168,7 +168,7 @@
     },
     "CounselingRequest": {
       "title": "CounselingRequest",
-      "description": "A student's counseling request to the teacher.",
+      "description": "A student's counseling request to the homeroom teacher or Wee Class.",
       "type": "object",
       "properties": {
         "studentId": {
@@ -191,10 +191,31 @@
           "minLength": 1,
           "maxLength": 128
         },
+        "target": {
+          "type": "string",
+          "description": "Recipient selected by the student: homeroom teacher or Wee Class.",
+          "enum": ["teacher", "wee"]
+        },
         "topic": {
           "type": "string",
-          "description": "Selected counseling topic.",
-          "enum": ["친구 고민", "공부·숙제", "마음 이야기", "기타"]
+          "description": "Selected counseling topic (5 specific topics plus 기타, including legacy labels).",
+          "enum": [
+            "친구 관계",
+            "학업·진로",
+            "마음·감정",
+            "가족·가정",
+            "학교생활",
+            "기타",
+            "친구 고민",
+            "공부·숙제",
+            "마음 이야기"
+          ]
+        },
+        "customTopic": {
+          "type": "string",
+          "description": "Detailed custom topic entered when 기타 is selected.",
+          "minLength": 0,
+          "maxLength": 60
         },
         "preferredTime": {
           "type": "string",
@@ -232,6 +253,28 @@
           "minLength": 0,
           "maxLength": 20
         },
+        "teacherReply": {
+          "type": "string",
+          "description": "Teacher's reply message to the student's counseling request.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "teacherReplyTimeLabel": {
+          "type": "string",
+          "description": "Formatted HH:MM label when the teacher replied.",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "forwardedToWee": {
+          "type": "boolean",
+          "description": "Whether the teacher marked this request as forwarded to Wee Class."
+        },
+        "forwardedAtLabel": {
+          "type": "string",
+          "description": "Formatted HH:MM label when forwarded to Wee Class.",
+          "minLength": 0,
+          "maxLength": 20
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -247,12 +290,18 @@
         "studentId",
         "studentName",
         "authorUid",
+        "target",
         "topic",
+        "customTopic",
         "preferredTime",
         "scheduledDate",
         "message",
         "timeLabel",
         "status",
+        "teacherReply",
+        "teacherReplyTimeLabel",
+        "forwardedToWee",
+        "forwardedAtLabel",
         "createdAt",
         "updatedAt"
       ]

@@ -7,6 +7,10 @@ import {
   ChevronRight,
   HeartHandshake,
 } from 'lucide-react';
+import {
+  formatCounselingTargetLabel,
+  formatCounselingTopicLabel,
+} from '../data/classroomData';
 import type { CounselingRequest, MorningGreeting, Student } from '../types/classroom';
 import { buildMonthGrid, formatKoreanDate, formatMonthTitle } from '../utils/dateUtils';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -393,9 +397,11 @@ export function MorningGreetingCalendar({
                     key={req.id}
                     className="rounded-2xl bg-[#EEF2FF]/70 border border-[#C7D2FE] p-3.5 flex flex-col gap-1.5"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-slate-900">
-                        {req.topic} · {req.preferredTime}
+                        {formatCounselingTargetLabel(req.target)} ·{' '}
+                        {formatCounselingTopicLabel(req.topic, req.customTopic)} ·{' '}
+                        {req.preferredTime}
                       </span>
                       <span
                         className={`font-bold whitespace-nowrap ${
@@ -408,8 +414,17 @@ export function MorningGreetingCalendar({
                     <p className="text-xs text-slate-700 bg-white/90 rounded-xl px-3 py-2 border border-[#C7D2FE]/60">
                       {req.message}
                     </p>
+                    {req.teacherReply && (
+                      <p className="text-xs text-[#0C4A6E] bg-[#F0F9FF] border border-[#BAE6FD] rounded-xl px-3 py-2">
+                        <strong>선생님 답장</strong>
+                        {req.teacherReplyAt ? ` (${req.teacherReplyAt})` : ''}: {req.teacherReply}
+                      </p>
+                    )}
                     <p className="text-[11px] text-slate-500 tabular-nums">
                       {formatKoreanDate(req.scheduledDate)} · {req.createdAt} 신청
+                      {req.forwardedToWee
+                        ? ` · Wee클래스 전달 완료${req.forwardedAt ? ` (${req.forwardedAt})` : ''}`
+                        : ''}
                       {req.status === 'completed' && req.completedAt
                         ? ` · ${req.completedAt} 완료`
                         : ''}

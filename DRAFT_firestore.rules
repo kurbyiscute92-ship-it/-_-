@@ -79,20 +79,30 @@ service cloud.firestore {
           'completedTimeLabel', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'studentId', 'studentName', 'authorUid', 'topic',
+          'studentId', 'studentName', 'authorUid', 'target', 'topic', 'customTopic',
           'preferredTime', 'scheduledDate', 'message', 'timeLabel', 'status',
-          'completedTimeLabel', 'createdAt', 'updatedAt'
+          'completedTimeLabel', 'teacherReply', 'teacherReplyTimeLabel',
+          'forwardedToWee', 'forwardedAtLabel', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.studentId)
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 30
         && isValidId(data.authorUid)
-        && data.topic is string && data.topic in ['친구 고민', '공부·숙제', '마음 이야기', '기타']
+        && (!('target' in data) || (data.target is string && data.target in ['teacher', 'wee']))
+        && data.topic is string && data.topic in [
+          '친구 관계', '학업·진로', '마음·감정', '가족·가정', '학교생활', '기타',
+          '친구 고민', '공부·숙제', '마음 이야기'
+        ]
+        && (!('customTopic' in data) || (data.customTopic is string && data.customTopic.size() <= 60))
         && data.preferredTime is string && data.preferredTime.size() >= 1 && data.preferredTime.size() <= 30
         && (!('scheduledDate' in data) || isValidDateString(data.scheduledDate))
         && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
         && data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20
         && data.status is string && data.status in ['pending', 'confirmed', 'completed']
         && data.completedTimeLabel is string && data.completedTimeLabel.size() <= 20
+        && (!('teacherReply' in data) || (data.teacherReply is string && data.teacherReply.size() <= 500))
+        && (!('teacherReplyTimeLabel' in data) || (data.teacherReplyTimeLabel is string && data.teacherReplyTimeLabel.size() <= 20))
+        && (!('forwardedToWee' in data) || data.forwardedToWee is bool)
+        && (!('forwardedAtLabel' in data) || (data.forwardedAtLabel is string && data.forwardedAtLabel.size() <= 20))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -158,14 +168,32 @@ service cloud.firestore {
         && isValidCounselingRequest(incoming())
         && 'scheduledDate' in incoming()
         && isValidDateString(incoming().scheduledDate)
+        && 'target' in incoming()
+        && incoming().target in ['teacher', 'wee']
+        && 'customTopic' in incoming()
+        && (incoming().topic != '기타' || incoming().customTopic.size() >= 1)
         && incoming().status == 'pending'
         && incoming().completedTimeLabel == ''
+        && incoming().teacherReply == ''
+        && incoming().teacherReplyTimeLabel == ''
+        && incoming().forwardedToWee == false
+        && incoming().forwardedAtLabel == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/students/$(incoming().studentId));
       allow update: if isValidId(requestId)
         && isValidCounselingRequest(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedTimeLabel', 'scheduledDate', 'preferredTime', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'completedTimeLabel',
+          'scheduledDate',
+          'preferredTime',
+          'teacherReply',
+          'teacherReplyTimeLabel',
+          'forwardedToWee',
+          'forwardedAtLabel',
+          'updatedAt'
+        ])
         && incoming().createdAt == existing().createdAt
         && incoming().authorUid == existing().authorUid
         && incoming().studentId == existing().studentId

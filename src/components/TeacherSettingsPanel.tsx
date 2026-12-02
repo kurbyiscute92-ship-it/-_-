@@ -10,7 +10,11 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { CHARACTER_THEME_OPTIONS } from '../data/classroomData';
+import {
+  CHARACTER_THEME_OPTIONS,
+  formatCounselingTargetLabel,
+  formatCounselingTopicLabel,
+} from '../data/classroomData';
 import type {
   CharacterId,
   CharacterTheme,
@@ -185,11 +189,16 @@ export function TeacherSettingsPanel({
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 truncate">
-                      {req.studentName} · <span className="text-[#4F46E5]">{req.topic}</span>
+                      {req.studentName} ·{' '}
+                      <span className="text-[#4F46E5]">
+                        {formatCounselingTargetLabel(req.target)} ·{' '}
+                        {formatCounselingTopicLabel(req.topic, req.customTopic)}
+                      </span>
                     </p>
                     <p className="text-xs text-slate-600 truncate mt-0.5">{req.message}</p>
                     <p className="text-xs text-slate-500 tabular-nums mt-0.5">
                       {formatKoreanDate(req.scheduledDate)} · {req.preferredTime} 희망 · {req.createdAt} 신청
+                      {req.forwardedToWee ? ' · Wee클래스 전달 완료' : ''}
                     </p>
                   </div>
 
@@ -215,7 +224,9 @@ export function TeacherSettingsPanel({
                     </p>
                     <p className="text-xs text-slate-600 truncate mt-0.5">{req.message}</p>
                     <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                      {formatKoreanDate(req.scheduledDate)} · {req.topic} ·{' '}
+                      {formatKoreanDate(req.scheduledDate)} ·{' '}
+                      {formatCounselingTargetLabel(req.target)} ·{' '}
+                      {formatCounselingTopicLabel(req.topic, req.customTopic)} ·{' '}
                       {req.completedAt ? `${req.completedAt} 완료` : `${req.createdAt} 신청`}
                     </p>
                   </div>

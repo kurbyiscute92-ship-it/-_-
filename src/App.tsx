@@ -31,13 +31,19 @@ import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { StudentConnectScreen } from './components/StudentConnectScreen';
 import { StudentMorningAndCounseling } from './components/StudentMorningAndCounseling';
 import { TeacherCareOverview } from './components/TeacherCareOverview';
-import { CHARACTER_THEME_OPTIONS, INITIAL_STUDENTS } from './data/classroomData';
+import {
+  CHARACTER_THEME_OPTIONS,
+  INITIAL_STUDENTS,
+  formatCounselingTargetLabel,
+  formatCounselingTopicLabel,
+} from './data/classroomData';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
   CharacterId,
   CharacterTheme,
   CounselingRequest,
   CounselingStatus,
+  CounselingTarget,
   CounselingTopic,
   FeedbackNotice,
   MoodId,
@@ -301,13 +307,27 @@ export default function App() {
               id: docSnap.id,
               studentId: String(data.studentId ?? ''),
               studentName: String(data.studentName ?? ''),
-              topic: (data.topic ?? '마음 이야기') as CounselingTopic,
+              target: (data.target === 'wee' ? 'wee' : 'teacher') as CounselingTarget,
+              topic: (data.topic ?? '마음·감정') as CounselingTopic,
+              customTopic:
+                typeof data.customTopic === 'string' && data.customTopic.trim()
+                  ? data.customTopic.trim()
+                  : undefined,
               preferredTime: String(data.preferredTime ?? '쉬는시간'),
               scheduledDate: rawScheduled,
               message: String(data.message ?? ''),
               createdAt: String(data.timeLabel ?? ''),
               status: (data.status ?? 'pending') as CounselingStatus,
               completedAt: data.completedTimeLabel ? String(data.completedTimeLabel) : undefined,
+              teacherReply:
+                typeof data.teacherReply === 'string' && data.teacherReply.trim()
+                  ? data.teacherReply.trim()
+                  : undefined,
+              teacherReplyAt: data.teacherReplyTimeLabel
+                ? String(data.teacherReplyTimeLabel)
+                : undefined,
+              forwardedToWee: Boolean(data.forwardedToWee),
+              forwardedAt: data.forwardedAtLabel ? String(data.forwardedAtLabel) : undefined,
               createdAtMs: createdMs,
             };
           })
@@ -546,7 +566,9 @@ export default function App() {
 
   const handleSubmitCounseling = async (
     studentId: string,
+    target: CounselingTarget,
     topic: CounselingTopic,
+    customTopic: string,
     preferredTime: string,
     scheduledDate: string,
     message: string
@@ -557,6 +579,10 @@ export default function App() {
     const cleanMessage = message.trim().slice(0, 1000);
     if (!cleanMessage) return;
 
+    const cleanCustomTopic = topic === '기타' ? customTopic.trim().slice(0, 60) : '';
+    if (topic === '기타' && !cleanCustomTopic) return;
+
+    const cleanTarget: CounselingTarget = target === 'wee' ? 'wee' : 'teacher';
     const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) ? scheduledDate : activeDate;
     const requestId = `counseling-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -565,19 +591,27 @@ export default function App() {
         studentId: targetStudent.id,
         studentName: targetStudent.name.slice(0, 30),
         authorUid: 'classroom',
+        target: cleanTarget,
         topic,
+        customTopic: cleanCustomTopic,
         preferredTime: preferredTime.slice(0, 30),
         scheduledDate: cleanDate,
         message: cleanMessage,
         timeLabel: formatTimeNow(),
         status: 'pending',
         completedTimeLabel: '',
+        teacherReply: '',
+        teacherReplyTimeLabel: '',
+        forwardedToWee: false,
+        forwardedAtLabel: '',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      const recipientLabel = formatCounselingTargetLabel(cleanTarget);
+      const topicLabel = formatCounselingTopicLabel(topic, cleanCustomTopic);
       showNotice(
         'success',
-        `${targetStudent.name} 학생의 ${formatKoreanDate(cleanDate)} 상담 신청이 안전하게 저장되었어요. (다른 친구 화면에는 보이지 않아요)`
+        `${targetStudent.name} 학생의 ${formatKoreanDate(cleanDate)} ${recipientLabel} 상담 신청(${topicLabel})이 저장되었어요.`
       );
     } catch (err) {
       try {
@@ -635,6 +669,60 @@ export default function App() {
       showNotice(
         'success',
         `${targetReq.studentName} 학생의 상담 일정을 ${formatKoreanDate(scheduledDate)} (${cleanTime})로 변경했어요.`
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `counselingRequests/${requestId}`);
+      } catch (wrapped) {
+        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  };
+
+  const handleReplyCounseling = async (requestId: string, replyText: string) => {
+    const targetReq = counselingRequests.find((c) => c.id === requestId);
+    if (!targetReq) return;
+
+    const cleanReply = replyText.trim().slice(0, 500);
+    if (!cleanReply) return;
+
+    try {
+      await updateDoc(doc(db, 'counselingRequests', requestId), {
+        teacherReply: cleanReply,
+        teacherReplyTimeLabel: formatTimeNow(),
+        updatedAt: serverTimestamp(),
+      });
+      showNotice(
+        'success',
+        `${targetReq.studentName} 학생의 상담 신청에 선생님 답장을 저장했어요.`
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `counselingRequests/${requestId}`);
+      } catch (wrapped) {
+        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  };
+
+  const handleForwardCounselingToWee = async (requestId: string) => {
+    const targetReq = counselingRequests.find((c) => c.id === requestId);
+    if (!targetReq) return;
+
+    const nextForwarded = !targetReq.forwardedToWee;
+    const forwardedAtLabel = nextForwarded ? formatTimeNow() : '';
+
+    try {
+      await updateDoc(doc(db, 'counselingRequests', requestId), {
+        forwardedToWee: nextForwarded,
+        forwardedAtLabel,
+        updatedAt: serverTimestamp(),
+      });
+      showNotice(
+        nextForwarded ? 'success' : 'info',
+        nextForwarded
+          ? `${targetReq.studentName} 학생의 상담 내용을 Wee클래스에 전달 완료로 표시했어요.`
+          : `${targetReq.studentName} 학생의 Wee클래스 전달 표시를 취소했어요.`
       );
     } catch (err) {
       try {
@@ -1016,6 +1104,8 @@ export default function App() {
             onCheckMorningGreeting={handleCheckMorningGreeting}
             onUpdateCounselingStatus={handleUpdateCounselingStatus}
             onUpdateCounselingSchedule={handleUpdateCounselingSchedule}
+            onReplyCounseling={handleReplyCounseling}
+            onForwardCounselingToWee={handleForwardCounselingToWee}
             onRequestResetAll={() => setIsResetModalOpen(true)}
           />
         )}

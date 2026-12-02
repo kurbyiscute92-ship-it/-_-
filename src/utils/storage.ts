@@ -1,6 +1,7 @@
 import { INITIAL_STUDENTS } from '../data/classroomData';
 import type {
   CounselingRequest,
+  CounselingTarget,
   CounselingTopic,
   MoodId,
   MoodOption,
@@ -34,7 +35,9 @@ export interface StudentFormDraft {
   selectedMoodId: MoodId | null;
   moodReason: string;
   messageToTeacher: string;
+  counselingTarget?: CounselingTarget;
   topic: CounselingTopic;
+  customTopic?: string;
   preferredTime: string;
   scheduledDate?: string;
   counselingMessage: string;
@@ -44,6 +47,7 @@ export interface PersistedDrafts {
   studentForms: Record<string, StudentFormDraft>;
   customMoodsByStudent: Record<string, MoodOption[]>;
   teacherReplies: Record<string, string>;
+  counselingReplies: Record<string, string>;
   teacherTab: 'overview' | 'counseling-calendar' | 'settings';
 }
 
@@ -198,6 +202,10 @@ export function loadDrafts(): PersistedDrafts {
             parsed.teacherReplies && typeof parsed.teacherReplies === 'object'
               ? parsed.teacherReplies
               : {},
+          counselingReplies:
+            parsed.counselingReplies && typeof parsed.counselingReplies === 'object'
+              ? parsed.counselingReplies
+              : {},
           teacherTab,
         };
       }
@@ -210,6 +218,7 @@ export function loadDrafts(): PersistedDrafts {
     studentForms: {},
     customMoodsByStudent: {},
     teacherReplies: {},
+    counselingReplies: {},
     teacherTab: 'overview',
   };
 }

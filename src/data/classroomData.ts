@@ -1,6 +1,8 @@
 import type {
   AddableMoodPreset,
   CharacterTheme,
+  CounselingTarget,
+  CounselingTopic,
   CouponCatalogItem,
   MoodOption,
   Student,
@@ -207,6 +209,30 @@ export const ADDABLE_MOOD_PRESETS: AddableMoodPreset[] = [
   { id: 'preset-unfair', emoji: '😤', label: '억울해요', category: '서운·긴장' },
   { id: 'preset-quiet', emoji: '😶', label: '말수가 적어요', category: '서운·긴장' },
 ];
+
+export const COUNSELING_TOPICS: readonly CounselingTopic[] = [
+  '친구 관계',
+  '학업·진로',
+  '마음·감정',
+  '가족·가정',
+  '학교생활',
+  '기타',
+] as const;
+
+export function formatCounselingTopicLabel(
+  topic: CounselingTopic,
+  customTopic?: string
+): string {
+  const detail = customTopic?.trim();
+  if (topic === '기타' && detail) {
+    return `기타 (${detail})`;
+  }
+  return topic;
+}
+
+export function formatCounselingTargetLabel(target?: CounselingTarget): string {
+  return target === 'wee' ? 'Wee클래스' : '담임 선생님';
+}
 
 export const COUNSELING_PREFERRED_TIMES = [
   '쉬는시간',

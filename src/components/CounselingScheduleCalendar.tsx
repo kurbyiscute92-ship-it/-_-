@@ -6,10 +6,16 @@ import {
   ChevronLeft,
   ChevronRight,
   HeartHandshake,
+  MessageSquareReply,
   Pencil,
   RotateCcw,
+  Send,
 } from 'lucide-react';
-import { COUNSELING_PREFERRED_TIMES } from '../data/classroomData';
+import {
+  COUNSELING_PREFERRED_TIMES,
+  formatCounselingTargetLabel,
+  formatCounselingTopicLabel,
+} from '../data/classroomData';
 import type { CounselingRequest, CounselingStatus, Student } from '../types/classroom';
 import {
   buildMonthGrid,
@@ -29,6 +35,8 @@ interface CounselingScheduleCalendarProps {
     scheduledDate: string,
     preferredTime: string
   ) => void;
+  onReplyCounseling: (requestId: string, replyText: string) => void;
+  onForwardCounselingToWee: (requestId: string) => void;
 }
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -49,6 +57,8 @@ export function CounselingScheduleCalendar({
   students,
   onUpdateCounselingStatus,
   onUpdateCounselingSchedule,
+  onReplyCounseling,
+  onForwardCounselingToWee,
 }: CounselingScheduleCalendarProps) {
   const initialYm = parseYearMonth(activeDate);
   const [viewYear, setViewYear] = useState<number>(initialYm.year);
@@ -60,6 +70,8 @@ export function CounselingScheduleCalendar({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDate, setEditDate] = useState<string>(activeDate);
   const [editTime, setEditTime] = useState<string>('쉬는시간');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
 
   const todayIso = getTodayIsoDate();
 
@@ -424,13 +436,15 @@ export function CounselingScheduleCalendar({
               {selectedDayRequests.map((req) => {
                 const avatar = getStudentAvatar(req.studentId);
                 const isEditing = editingId === req.id;
+                const isEditingReply = editingReplyId === req.id;
+                const replyDraft = replyDrafts[req.id] ?? '';
 
                 return (
                   <li
                     key={req.id}
                     className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col gap-3"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {avatar && <CharacterAvatar character={avatar} size="sm" />}
                         <div className="min-w-0">
@@ -439,10 +453,25 @@ export function CounselingScheduleCalendar({
                             <span className="mx-1.5 text-slate-300" aria-hidden="true">
                               ·
                             </span>
-                            <span className="text-[#4F46E5]">{req.topic}</span>
+                            <span
+                              className={
+                                req.target === 'wee' ? 'text-[#0284C7]' : 'text-slate-700'
+                              }
+                            >
+                              {formatCounselingTargetLabel(req.target)}
+                            </span>
+                            <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-[#4F46E5]">
+                              {formatCounselingTopicLabel(req.topic, req.customTopic)}
+                            </span>
                           </p>
                           <p className="text-xs text-slate-500 tabular-nums">
                             {req.preferredTime} 희망 · {req.createdAt} 신청
+                            {req.forwardedToWee
+                              ? ` · Wee클래스 전달 완료${req.forwardedAt ? ` (${req.forwardedAt})` : ''}`
+                              : ''}
                             {req.status === 'completed' && req.completedAt
                               ? ` · ${req.completedAt} 완료`
                               : ''}
@@ -451,7 +480,7 @@ export function CounselingScheduleCalendar({
                       </div>
 
                       <span
-                        className={`text-xs font-bold whitespace-nowrap ${
+                        className={`text-xs font-bold whitespace-nowrap shrink-0 ${
                           req.status === 'completed'
                             ? 'text-emerald-700'
                             : req.status === 'confirmed'
@@ -470,6 +499,79 @@ export function CounselingScheduleCalendar({
                     <p className="text-sm text-slate-800 bg-slate-50 rounded-xl p-3 border border-slate-200/70">
                       {req.message}
                     </p>
+
+                    {req.teacherReply && !isEditingReply ? (
+                      <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] px-3 py-2 flex items-start justify-between gap-2 text-xs text-[#0C4A6E]">
+                        <div className="min-w-0">
+                          <span className="font-bold">선생님 답장</span>
+                          {req.teacherReplyAt && (
+                            <span className="text-slate-500 tabular-nums">
+                              {' '}
+                              · {req.teacherReplyAt}
+                            </span>
+                          )}
+                          <p className="mt-1 text-slate-800 leading-relaxed">{req.teacherReply}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [req.id]: req.teacherReply ?? '',
+                            }));
+                            setEditingReplyId(req.id);
+                          }}
+                          className="px-2 py-1 text-[11px] font-semibold text-[#0369A1] bg-white hover:bg-[#E0F2FE] border border-[#BAE6FD] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          답장 수정
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={500}
+                          value={replyDraft}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [req.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="학생에게 답장 남기기..."
+                          aria-label={`${req.studentName} 학생 달력 상담 답장`}
+                          className="flex-1 min-h-9 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                        />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isEditingReply && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingReplyId(null)}
+                              className="min-h-9 px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              취소
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!replyDraft.trim()}
+                            onClick={() => {
+                              onReplyCounseling(req.id, replyDraft.trim());
+                              setReplyDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[req.id];
+                                return next;
+                              });
+                              setEditingReplyId(null);
+                            }}
+                            className="inline-flex items-center justify-center gap-1 min-h-9 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] rounded-xl transition-colors whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <MessageSquareReply className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{isEditingReply ? '답장 저장' : '답장 보내기'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {isEditing ? (
                       <div className="rounded-xl bg-[#EEF2FF]/60 border border-[#C7D2FE] p-3 flex flex-col gap-2.5">
@@ -572,6 +674,29 @@ export function CounselingScheduleCalendar({
                         >
                           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>날짜·시간 변경</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onForwardCounselingToWee(req.id)}
+                          aria-pressed={Boolean(req.forwardedToWee)}
+                          className={`inline-flex items-center gap-1 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${
+                            req.forwardedToWee
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-white text-[#0369A1] border-[#BAE6FD] hover:bg-[#F0F9FF]'
+                          }`}
+                        >
+                          {req.forwardedToWee ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Wee클래스 전달 완료</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Wee클래스에 전달하기</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     )}

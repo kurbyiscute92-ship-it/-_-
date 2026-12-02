@@ -97,20 +97,38 @@ export interface MorningGreeting {
   teacherReply?: string;
 }
 
-export type CounselingTopic = '친구 고민' | '공부·숙제' | '마음 이야기' | '기타';
+export type CounselingTarget = 'teacher' | 'wee';
+
+export type CounselingTopic =
+  | '친구 관계'
+  | '학업·진로'
+  | '마음·감정'
+  | '가족·가정'
+  | '학교생활'
+  | '기타'
+  | '친구 고민'
+  | '공부·숙제'
+  | '마음 이야기';
+
 export type CounselingStatus = 'pending' | 'confirmed' | 'completed';
 
 export interface CounselingRequest {
   id: string;
   studentId: string;
   studentName: string;
+  target: CounselingTarget;
   topic: CounselingTopic;
+  customTopic?: string;
   preferredTime: string;
   scheduledDate: string; // YYYY-MM-DD
   message: string;
   createdAt: string;
   status: CounselingStatus;
   completedAt?: string;
+  teacherReply?: string;
+  teacherReplyAt?: string;
+  forwardedToWee?: boolean;
+  forwardedAt?: string;
 }
 
 export interface FeedbackNotice {
