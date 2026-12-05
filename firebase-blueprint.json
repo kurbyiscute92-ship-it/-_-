@@ -94,22 +94,43 @@
         },
         "moodId": {
           "type": "string",
-          "description": "Mood identifier (default or student-added emotion).",
+          "description": "Primary mood identifier (first selected mood).",
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "minLength": 1,
           "maxLength": 40
         },
         "moodEmoji": {
           "type": "string",
-          "description": "Emoji representing the selected mood.",
+          "description": "Space-separated emojis representing the selected moods.",
           "minLength": 1,
-          "maxLength": 16
+          "maxLength": 80
         },
         "moodLabel": {
           "type": "string",
-          "description": "Korean label for the selected mood.",
+          "description": "Comma-separated Korean labels for the selected moods.",
           "minLength": 1,
-          "maxLength": 20
+          "maxLength": 150
+        },
+        "moodIds": {
+          "type": "array",
+          "description": "Ordered list of selected mood identifiers (1 to 6).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "moodEmojis": {
+          "type": "array",
+          "description": "Ordered list of selected mood emojis (1 to 6).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "moodLabels": {
+          "type": "array",
+          "description": "Ordered list of selected mood labels (1 to 6).",
+          "items": {
+            "type": "string"
+          }
         },
         "reason": {
           "type": "string",
@@ -158,6 +179,9 @@
         "moodId",
         "moodEmoji",
         "moodLabel",
+        "moodIds",
+        "moodEmojis",
+        "moodLabels",
         "reason",
         "messageToTeacher",
         "timeLabel",

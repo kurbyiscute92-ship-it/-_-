@@ -82,6 +82,17 @@ export interface AddableMoodPreset {
   category: MoodPresetCategory;
 }
 
+export interface MorningMoodItem {
+  id: MoodId;
+  emoji: string;
+  label: string;
+}
+
+export interface TeacherMorningGreetingItem {
+  emoji: string;
+  message: string;
+}
+
 export interface MorningGreeting {
   id: string;
   studentId: string;
@@ -90,6 +101,7 @@ export interface MorningGreeting {
   moodId: MoodId;
   moodEmoji: string;
   moodLabel: string;
+  moods: MorningMoodItem[];
   reason: string;
   messageToTeacher: string;
   createdAt: string;

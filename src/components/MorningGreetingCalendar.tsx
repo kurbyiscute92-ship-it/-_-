@@ -296,55 +296,81 @@ export function MorningGreetingCalendar({
 
                   {dayGreetings.length > 0 || dayCounselings.length > 0 ? (
                     mode === 'student' ? (
-                      <div className="w-full flex flex-col items-center justify-center gap-0.5 pt-0.5">
-                        {dayGreetings.length > 0 && (
-                          <div className="flex items-center gap-1">
-                            <span
-                              className="text-xl sm:text-2xl leading-none"
-                              title={dayGreetings[0].moodLabel}
-                            >
-                              {dayGreetings[0].moodEmoji}
-                            </span>
-                            {dayGreetings.length > 1 && (
-                              <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
-                                {dayGreetings.length}
+                      (() => {
+                        const dayMoods = dayGreetings.flatMap((g) => g.moods);
+                        return (
+                          <div className="w-full flex flex-col items-center justify-center gap-0.5 pt-0.5">
+                            {dayMoods.length > 0 && (
+                              <div
+                                className="flex flex-wrap items-center justify-center gap-0.5 leading-none"
+                                title={dayMoods.map((m) => m.label).join(', ')}
+                              >
+                                {dayMoods.slice(0, 3).map((m, idx) => (
+                                  <span
+                                    key={`${m.id}-${idx}`}
+                                    className={
+                                      dayMoods.length === 1
+                                        ? 'text-xl sm:text-2xl leading-none'
+                                        : 'text-sm sm:text-base leading-none'
+                                    }
+                                  >
+                                    {m.emoji}
+                                  </span>
+                                ))}
+                                {dayMoods.length > 3 && (
+                                  <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                                    +{dayMoods.length - 3}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {dayCounselings.length > 0 && (
+                              <span
+                                className={`w-full text-center rounded-md px-1 py-0.5 text-[10px] font-bold truncate border ${
+                                  hasAnyCounselingCompleted
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]'
+                                }`}
+                                title={dayCounselings
+                                  .map((c) => `${c.topic} (${c.preferredTime})`)
+                                  .join(', ')}
+                              >
+                                {hasAnyCounselingCompleted ? '상담완료' : '상담예정'}
+                                {dayCounselings.length > 1 ? ` ${dayCounselings.length}` : ''}
                               </span>
                             )}
                           </div>
-                        )}
-                        {dayCounselings.length > 0 && (
-                          <span
-                            className={`w-full text-center rounded-md px-1 py-0.5 text-[10px] font-bold truncate border ${
-                              hasAnyCounselingCompleted
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]'
-                            }`}
-                            title={dayCounselings
-                              .map((c) => `${c.topic} (${c.preferredTime})`)
-                              .join(', ')}
-                          >
-                            {hasAnyCounselingCompleted ? '상담완료' : '상담예정'}
-                            {dayCounselings.length > 1 ? ` ${dayCounselings.length}` : ''}
-                          </span>
-                        )}
-                      </div>
+                        );
+                      })()
                     ) : (
-                      <div className="w-full flex flex-col gap-0.5">
-                        <div className="flex flex-wrap items-center gap-0.5 leading-none">
-                          {dayGreetings.slice(0, 4).map((g) => (
-                            <span
-                              key={g.id}
-                              className="text-sm sm:text-base"
-                              title={`${g.studentName}: ${g.moodLabel}`}
-                            >
-                              {g.moodEmoji}
+                      (() => {
+                        const teacherDayMoods = dayGreetings.flatMap((g) =>
+                          g.moods.map((m, idx) => ({
+                            key: `${g.id}-${m.id}-${idx}`,
+                            studentName: g.studentName,
+                            emoji: m.emoji,
+                            label: m.label,
+                          }))
+                        );
+                        return (
+                          <div className="w-full flex flex-col gap-0.5">
+                            <div className="flex flex-wrap items-center gap-0.5 leading-none">
+                              {teacherDayMoods.slice(0, 4).map((itemMood) => (
+                                <span
+                                  key={itemMood.key}
+                                  className="text-sm sm:text-base"
+                                  title={`${itemMood.studentName}: ${itemMood.label}`}
+                                >
+                                  {itemMood.emoji}
+                                </span>
+                              ))}
+                            </div>
+                            <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                              {dayGreetings.length}건
                             </span>
-                          ))}
-                        </div>
-                        <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
-                          {dayGreetings.length}건
-                        </span>
-                      </div>
+                          </div>
+                        );
+                      })()
                     )
                   ) : (
                     <span className="text-[10px] text-slate-300 self-center pb-1" aria-hidden="true">
@@ -465,9 +491,9 @@ export function MorningGreetingCalendar({
                         {mode === 'teacher' && avatar && (
                           <CharacterAvatar character={avatar} size="xs" />
                         )}
-                        <p className="text-sm font-bold text-slate-900 truncate">
+                        <p className="text-sm font-bold text-slate-900">
                           {mode === 'teacher' ? `${item.studentName} · ` : ''}
-                          {item.moodEmoji} {item.moodLabel}
+                          {item.moods.map((m) => `${m.emoji} ${m.label}`).join(' · ')}
                         </p>
                       </div>
                       <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">

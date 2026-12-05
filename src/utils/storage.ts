@@ -33,6 +33,7 @@ export interface PersistedAppState {
 
 export interface StudentFormDraft {
   selectedMoodId: MoodId | null;
+  selectedMoodIds?: MoodId[];
   moodReason: string;
   messageToTeacher: string;
   counselingTarget?: CounselingTarget;

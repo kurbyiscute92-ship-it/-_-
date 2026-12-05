@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Calendar,
+  Check,
   CheckCircle2,
   HeartHandshake,
   Lock,
@@ -17,6 +18,7 @@ import {
   MOOD_OPTIONS,
   formatCounselingTargetLabel,
   formatCounselingTopicLabel,
+  getDailyTeacherGreeting,
 } from '../data/classroomData';
 import type {
   AddableMoodPreset,
@@ -46,7 +48,7 @@ interface StudentMorningAndCounselingProps {
   counselingRequests: CounselingRequest[];
   onSubmitMorningGreeting: (
     studentId: string,
-    mood: MoodOption,
+    moods: MoodOption[],
     reason: string,
     messageToTeacher: string
   ) => void;
@@ -61,6 +63,8 @@ interface StudentMorningAndCounselingProps {
   ) => void;
 }
 
+const MAX_MOOD_SELECTION = 6;
+
 const PRESET_CATEGORIES: MoodPresetCategory[] = [
   '기쁨·신남',
   '차분·궁금',
@@ -70,6 +74,7 @@ const PRESET_CATEGORIES: MoodPresetCategory[] = [
 
 const DEFAULT_STUDENT_DRAFT: StudentFormDraft = {
   selectedMoodId: null,
+  selectedMoodIds: [],
   moodReason: '',
   messageToTeacher: '',
   counselingTarget: 'teacher',
@@ -90,6 +95,12 @@ export function StudentMorningAndCounseling({
   const initialStored = loadDrafts();
   const initialDraft = initialStored.studentForms[student.id] ?? DEFAULT_STUDENT_DRAFT;
   const initialCustomMoods = initialStored.customMoodsByStudent[student.id] ?? [];
+  const initialMoodIds: MoodId[] =
+    Array.isArray(initialDraft.selectedMoodIds) && initialDraft.selectedMoodIds.length > 0
+      ? initialDraft.selectedMoodIds.slice(0, MAX_MOOD_SELECTION)
+      : initialDraft.selectedMoodId
+      ? [initialDraft.selectedMoodId]
+      : [];
 
   const [customMoods, setCustomMoods] = useState<MoodOption[]>(initialCustomMoods);
   const [isMoodAdderOpen, setIsMoodAdderOpen] = useState<boolean>(false);
@@ -99,7 +110,7 @@ export function StudentMorningAndCounseling({
   const [customMoodLabel, setCustomMoodLabel] = useState<string>(ADDABLE_MOOD_PRESETS[0].label);
   const [customMoodError, setCustomMoodError] = useState<string>('');
 
-  const [selectedMoodId, setSelectedMoodId] = useState<MoodId | null>(initialDraft.selectedMoodId);
+  const [selectedMoodIds, setSelectedMoodIds] = useState<MoodId[]>(initialMoodIds);
   const [moodReason, setMoodReason] = useState(initialDraft.moodReason);
   const [messageToTeacher, setMessageToTeacher] = useState(initialDraft.messageToTeacher);
   const [greetingError, setGreetingError] = useState('');
@@ -128,6 +139,10 @@ export function StudentMorningAndCounseling({
   );
 
   const allMoodOptions: MoodOption[] = [...MOOD_OPTIONS, ...customMoods];
+  const selectedMoods: MoodOption[] = selectedMoodIds
+    .map((id) => allMoodOptions.find((m) => m.id === id))
+    .filter((m): m is MoodOption => Boolean(m));
+  const dailyTeacherGreeting = getDailyTeacherGreeting(activeDate);
 
   useEffect(() => {
     const current = loadDrafts();
@@ -140,7 +155,8 @@ export function StudentMorningAndCounseling({
       studentForms: {
         ...current.studentForms,
         [student.id]: {
-          selectedMoodId,
+          selectedMoodId: selectedMoodIds[0] ?? null,
+          selectedMoodIds,
           moodReason,
           messageToTeacher,
           counselingTarget,
@@ -155,7 +171,7 @@ export function StudentMorningAndCounseling({
   }, [
     student.id,
     customMoods,
-    selectedMoodId,
+    selectedMoodIds,
     moodReason,
     messageToTeacher,
     counselingTarget,
@@ -170,6 +186,21 @@ export function StudentMorningAndCounseling({
   const myGreetings = morningGreetings.filter((item) => item.studentId === student.id);
   const myGreetingsOnActiveDate = myGreetings.filter((item) => item.date === activeDate);
   const myCounselings = counselingRequests.filter((item) => item.studentId === student.id);
+
+  const handleToggleMood = (moodId: MoodId) => {
+    setSelectedMoodIds((prev) => {
+      if (prev.includes(moodId)) {
+        setGreetingError('');
+        return prev.filter((id) => id !== moodId);
+      }
+      if (prev.length >= MAX_MOOD_SELECTION) {
+        setGreetingError(`기분 이모티콘은 한 번에 최대 ${MAX_MOOD_SELECTION}개까지 선택할 수 있어요.`);
+        return prev;
+      }
+      setGreetingError('');
+      return [...prev, moodId];
+    });
+  };
 
   const handleSelectPreset = (preset: AddableMoodPreset) => {
     setChosenPreset(preset);
@@ -188,7 +219,11 @@ export function StudentMorningAndCounseling({
       (m) => m.emoji === chosenPreset.emoji && m.label === cleanLabel
     );
     if (existing) {
-      setSelectedMoodId(existing.id);
+      setSelectedMoodIds((prev) =>
+        prev.includes(existing.id) || prev.length >= MAX_MOOD_SELECTION
+          ? prev
+          : [...prev, existing.id]
+      );
       setIsMoodAdderOpen(false);
       setCustomMoodError('');
       setGreetingError('');
@@ -204,7 +239,9 @@ export function StudentMorningAndCounseling({
     };
 
     setCustomMoods((prev) => [...prev, newMood]);
-    setSelectedMoodId(newId);
+    setSelectedMoodIds((prev) =>
+      prev.length >= MAX_MOOD_SELECTION ? prev : [...prev, newId]
+    );
     setIsMoodAdderOpen(false);
     setCustomMoodError('');
     setGreetingError('');
@@ -212,16 +249,13 @@ export function StudentMorningAndCounseling({
 
   const handleRemoveCustomMood = (moodId: string) => {
     setCustomMoods((prev) => prev.filter((m) => m.id !== moodId));
-    if (selectedMoodId === moodId) {
-      setSelectedMoodId(null);
-    }
+    setSelectedMoodIds((prev) => prev.filter((id) => id !== moodId));
   };
 
   const handleMorningGreetingSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const chosenMood = allMoodOptions.find((m) => m.id === selectedMoodId);
-    if (!chosenMood) {
-      setGreetingError('오늘의 기분 이모티콘을 먼저 선택해 주세요.');
+    if (selectedMoods.length === 0) {
+      setGreetingError('오늘의 기분 이모티콘을 1개 이상 선택해 주세요.');
       return;
     }
 
@@ -234,11 +268,11 @@ export function StudentMorningAndCounseling({
     setGreetingError('');
     onSubmitMorningGreeting(
       student.id,
-      chosenMood,
+      selectedMoods,
       trimmedReason,
       messageToTeacher.trim()
     );
-    setSelectedMoodId(null);
+    setSelectedMoodIds([]);
     setMoodReason('');
     setMessageToTeacher('');
   };
@@ -325,8 +359,25 @@ export function StudentMorningAndCounseling({
           <CharacterAvatar character={student.character} size="sm" />
         </div>
 
-        {/* Configured Morning Date Banner + Privacy Banner */}
-        <div className="flex flex-col gap-2">
+        {/* Daily Teacher Morning Greeting + Date & Privacy Banner */}
+        <div className="flex flex-col gap-2.5">
+          <div
+            aria-label="오늘의 선생님 아침인사"
+            className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3.5 flex items-start gap-3"
+          >
+            <span className="text-2xl leading-none shrink-0 mt-0.5" aria-hidden="true">
+              {dailyTeacherGreeting.emoji}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-[#92400E] tabular-nums">
+                오늘의 선생님 아침인사 · {formatKoreanDate(activeDate)}
+              </p>
+              <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed">
+                {dailyTeacherGreeting.message}
+              </p>
+            </div>
+          </div>
+
           <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 text-sm">
             <span className="inline-flex items-center gap-2 font-semibold text-slate-800">
               <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" aria-hidden="true" />
@@ -346,9 +397,14 @@ export function StudentMorningAndCounseling({
         <form onSubmit={handleMorningGreetingSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-900">
-                1. 오늘의 기분을 이모티콘으로 선택해요
-              </span>
+              <div>
+                <span className="text-sm font-bold text-slate-900">
+                  1. 오늘의 기분을 이모티콘으로 선택해요
+                </span>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  여러 개를 함께 선택할 수 있어요 (최대 {MAX_MOOD_SELECTION}개)
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsMoodAdderOpen((prev) => !prev)}
@@ -466,22 +522,27 @@ export function StudentMorningAndCounseling({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {allMoodOptions.map((mood) => {
-                const isActive = selectedMoodId === mood.id;
+                const isActive = selectedMoodIds.includes(mood.id);
                 return (
                   <div key={mood.id} className="relative">
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedMoodId(mood.id);
-                        if (greetingError) setGreetingError('');
-                      }}
+                      onClick={() => handleToggleMood(mood.id)}
                       aria-pressed={isActive}
                       className={`w-full min-h-14 px-3 py-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
                         isActive
-                          ? 'bg-[#E0F2FE] border-[#0284C7] text-[#0C4A6E] font-bold'
+                          ? 'bg-[#E0F2FE] border-[#0284C7] ring-1 ring-[#0284C7] text-[#0C4A6E] font-bold'
                           : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 font-medium'
                       }`}
                     >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-[#0284C7] text-white flex items-center justify-center"
+                        >
+                          <Check className="w-2.5 h-2.5" />
+                        </span>
+                      )}
                       <span className="text-2xl leading-none" aria-hidden="true">
                         {mood.emoji}
                       </span>
@@ -502,6 +563,24 @@ export function StudentMorningAndCounseling({
                 );
               })}
             </div>
+
+            {selectedMoods.length > 0 && (
+              <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#0C4A6E]">
+                <p className="min-w-0 font-semibold leading-relaxed">
+                  선택한 기분 ({selectedMoods.length}개):{' '}
+                  <span className="font-bold">
+                    {selectedMoods.map((m) => `${m.emoji} ${m.label}`).join(' · ')}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMoodIds([])}
+                  className="text-xs font-semibold text-[#0369A1] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  선택 비우기
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -571,9 +650,9 @@ export function StudentMorningAndCounseling({
                   key={item.id}
                   className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-col gap-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-900 tabular-nums">
-                      {item.moodEmoji} {item.moodLabel} · {item.createdAt} 제출
+                      {item.moods.map((m) => `${m.emoji} ${m.label}`).join(' · ')} · {item.createdAt} 제출
                     </span>
                     {item.teacherChecked ? (
                       <span className="inline-flex items-center gap-1 font-bold text-emerald-700 whitespace-nowrap">

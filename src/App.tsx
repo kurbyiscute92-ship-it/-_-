@@ -49,6 +49,7 @@ import type {
   MoodId,
   MoodOption,
   MorningGreeting,
+  MorningMoodItem,
   Student,
   ViewMode,
 } from './types/classroom';
@@ -260,14 +261,43 @@ export default function App() {
         const items = snap.docs
           .map((docSnap) => {
             const data = docSnap.data();
+            const fallbackId = (data.moodId ?? 'happy') as MoodId;
+            const fallbackEmoji = String(data.moodEmoji ?? '😊');
+            const fallbackLabel = String(data.moodLabel ?? '행복해요');
+
+            let moods: MorningMoodItem[] = [];
+            if (
+              Array.isArray(data.moodIds) &&
+              Array.isArray(data.moodEmojis) &&
+              Array.isArray(data.moodLabels) &&
+              data.moodIds.length > 0 &&
+              data.moodIds.length === data.moodEmojis.length &&
+              data.moodIds.length === data.moodLabels.length
+            ) {
+              moods = data.moodIds.map((idVal: unknown, idx: number) => ({
+                id: String(idVal ?? fallbackId) as MoodId,
+                emoji: String(data.moodEmojis[idx] ?? fallbackEmoji),
+                label: String(data.moodLabels[idx] ?? fallbackLabel),
+              }));
+            } else {
+              moods = [
+                {
+                  id: fallbackId,
+                  emoji: fallbackEmoji,
+                  label: fallbackLabel,
+                },
+              ];
+            }
+
             return {
               id: docSnap.id,
               studentId: String(data.studentId ?? ''),
               studentName: String(data.studentName ?? ''),
               date: String(data.date ?? getTodayIsoDate()),
-              moodId: (data.moodId ?? 'happy') as MoodId,
-              moodEmoji: String(data.moodEmoji ?? '😊'),
-              moodLabel: String(data.moodLabel ?? '행복해요'),
+              moodId: fallbackId,
+              moodEmoji: fallbackEmoji,
+              moodLabel: fallbackLabel,
+              moods,
               reason: String(data.reason ?? ''),
               messageToTeacher: String(data.messageToTeacher ?? ''),
               createdAt: String(data.timeLabel ?? ''),
@@ -489,23 +519,30 @@ export default function App() {
     }
   };
 
-  // Student Action: Submit Morning Greeting on activeDate
+  // Student Action: Submit Morning Greeting on activeDate (supports multi-select moods)
   const handleSubmitMorningGreeting = async (
     studentId: string,
-    mood: MoodOption,
+    moods: MoodOption[],
     reason: string,
     messageToTeacher: string
   ) => {
     const targetStudent = students.find((s) => s.id === studentId);
-    if (!targetStudent) return;
+    if (!targetStudent || moods.length === 0) return;
 
     const cleanReason = reason.trim().slice(0, 500);
     if (!cleanReason) return;
 
+    const limitedMoods = moods.slice(0, 6).map((mood) => ({
+      id: (mood.id.replace(/[^a-zA-Z0-9_-]/g, '') || 'custom').slice(0, 40),
+      emoji: mood.emoji.slice(0, 16) || '😊',
+      label: mood.label.trim().slice(0, 20) || '오늘의 기분',
+    }));
+
     const greetingId = `greeting-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const safeMoodId = (mood.id.replace(/[^a-zA-Z0-9_-]/g, '') || 'custom').slice(0, 40);
-    const safeMoodEmoji = mood.emoji.slice(0, 16) || '😊';
-    const safeMoodLabel = mood.label.trim().slice(0, 20) || '오늘의 기분';
+    const primaryMood = limitedMoods[0];
+    const combinedEmojis = limitedMoods.map((m) => m.emoji).join(' ').slice(0, 80) || '😊';
+    const combinedLabels =
+      limitedMoods.map((m) => m.label).join(', ').slice(0, 150) || '오늘의 기분';
 
     try {
       await setDoc(doc(db, 'morningGreetings', greetingId), {
@@ -513,9 +550,12 @@ export default function App() {
         studentName: targetStudent.name.slice(0, 30),
         authorUid: 'classroom',
         date: activeDate,
-        moodId: safeMoodId,
-        moodEmoji: safeMoodEmoji,
-        moodLabel: safeMoodLabel,
+        moodId: primaryMood.id,
+        moodEmoji: combinedEmojis,
+        moodLabel: combinedLabels,
+        moodIds: limitedMoods.map((m) => m.id),
+        moodEmojis: limitedMoods.map((m) => m.emoji),
+        moodLabels: limitedMoods.map((m) => m.label),
         reason: cleanReason,
         messageToTeacher: messageToTeacher.trim().slice(0, 500),
         timeLabel: formatTimeNow(),
@@ -524,9 +564,10 @@ export default function App() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      const summaryText = limitedMoods.map((m) => `${m.emoji} ${m.label}`).join(', ');
       showNotice(
         'success',
-        `${targetStudent.name} 학생의 ${formatKoreanDate(activeDate)} 아침인사(${mood.emoji} ${mood.label})가 저장되었어요.`
+        `${targetStudent.name} 학생의 ${formatKoreanDate(activeDate)} 아침인사(${summaryText})가 저장되었어요.`
       );
     } catch (err) {
       try {

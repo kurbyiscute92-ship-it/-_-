@@ -6,6 +6,7 @@ import type {
   CouponCatalogItem,
   MoodOption,
   Student,
+  TeacherMorningGreetingItem,
 } from '../types/classroom';
 
 export const CHARACTER_THEMES: Record<'minjun' | 'seoa' | 'jiwoo' | 'hajun', CharacterTheme> = {
@@ -240,3 +241,53 @@ export const COUNSELING_PREFERRED_TIMES = [
   '방과 후',
   '언제든 좋아요',
 ] as const;
+
+export const TEACHER_MORNING_GREETINGS: readonly TeacherMorningGreetingItem[] = [
+  { emoji: '🌞', message: '좋은 아침이에요! 오늘 하루도 반짝반짝 빛나는 우리 반 친구들을 응원해요.' },
+  { emoji: '🌱', message: '어제보다 한 뼘 더 자란 오늘의 너를 만나서 정말 반가워요!' },
+  { emoji: '🍀', message: '오늘 교실 문 앞에서 만난 모든 친구들에게 작은 행운이 찾아오길 바라요.' },
+  { emoji: '☁️', message: '조금 졸리고 피곤한 아침이어도 괜찮아요. 천천히 기지개 켜며 시작해 보자!' },
+  { emoji: '😊', message: '여러분의 환한 웃음이 우리 교실을 가장 따뜻하게 만든답니다. 오늘도 잘 지내 보자!' },
+  { emoji: '🌈', message: '비가 온 뒤 무지개가 뜨듯, 속상한 일이 있어도 곧 좋은 일이 찾아올 거예요.' },
+  { emoji: '🫶', message: '혼자 고민하지 말고 힘든 일이 있으면 언제든 선생님에게 살짝 이야기해 주세요.' },
+  { emoji: '📖', message: '오늘 하루라는 새 공책이 열렸어요. 어떤 즐거운 이야기로 채워 볼까요?' },
+  { emoji: '🌻', message: '해바라기처럼 밝고 씩씩하게! 오늘도 서로를 다정하게 바라보는 하루가 되어요.' },
+  { emoji: '🎈', message: '설레는 마음도, 긴장되는 마음도 모두 소중한 오늘의 기분이에요. 솔직하게 들려주세요.' },
+  { emoji: '🍵', message: '서두르지 않아도 괜찮아요. 오늘 내 속도대로 차근차근 걸어가 보자!' },
+  { emoji: '✨', message: '여러분이 있어서 선생님은 매일 아침 교실에 오는 길이 참 행복해요.' },
+  { emoji: '🐦', message: '아침 공기처럼 상쾌하게! 친구에게 건네는 다정한 인사 한마디로 하루를 열어 보아요.' },
+  { emoji: '💪', message: '작은 일에도 최선을 다하는 우리 반 친구들이 선생님은 정말 자랑스러워요.' },
+  { emoji: '🎨', message: '오늘은 어떤 색깔의 하루를 그려 볼까요? 기분 좋은 색으로 가득 채워 보아요.' },
+  { emoji: '🌼', message: '길가에 핀 작은 꽃처럼, 오늘 하루 속에서도 작은 행복을 꼭 하나씩 발견해 보아요.' },
+  { emoji: '🤝', message: '서로 도와주고 양보하는 따뜻한 마음이 우리 반의 가장 큰 보물이랍니다.' },
+  { emoji: '🎵', message: '콧노래가 절로 나오는 신나는 하루가 되길 바라며, 선생님이 크게 응원할게요!' },
+  { emoji: '🧁', message: '달콤한 간식처럼 기분 좋은 순간이 오늘 여러분에게도 꼭 찾아갈 거예요.' },
+  { emoji: '🦋', message: '실수해도 괜찮아요! 우리는 매일 조금씩 배우고 자라나는 중이니까요.' },
+  { emoji: '🌟', message: '각자 빛나는 모양은 달라도, 우리 반 친구들 모두가 저마다의 별처럼 소중해요.' },
+  { emoji: '🧺', message: '마음속에 무거운 돌이 있다면 오늘 아침인사 바구니에 살짝 내려놓고 가세요.' },
+  { emoji: '🚲', message: '페달을 밟을수록 바람이 시원해지듯, 오늘 수업도 한 걸음씩 재미있게 시작해 보아요.' },
+  { emoji: '🧸', message: '포근하고 안심되는 교실이 될 수 있도록 선생님이 오늘도 곁에서 지켜볼게요.' },
+  { emoji: '🍎', message: '아침밥 든든하게 먹고 왔나요? 오늘 하루도 건강하고 힘차게 보내자!' },
+  { emoji: '🪴', message: '매일 물을 주면 쑥쑥 자라는 화분처럼, 오늘의 작은 노력이 큰 힘이 될 거예요.' },
+  { emoji: '🕊️', message: '다투거나 오해가 생겼을 때는 고운 말로 먼저 마음을 전해 보는 용기를 내 보아요.' },
+  { emoji: '🎒', message: '책가방은 가볍게, 마음속 기대는 가득 채우고 즐거운 하루를 시작해 볼까요?' },
+  { emoji: '🌙', message: '어젯밤 좋은 꿈 꾸었나요? 오늘 학교에서도 꿈처럼 멋진 시간 만들어 보자!' },
+  { emoji: '💌', message: '여러분이 남겨 주는 아침인사 한 줄이 선생님에게는 가장 큰 선물이에요.' },
+  { emoji: '🏃', message: '쉬는시간에는 신나게 웃고, 수업시간에는 집중하는 멋진 우리 반 오늘도 파이팅!' },
+  { emoji: '🍓', message: '오늘 급식처럼 맛있고 알찬 하루가 여러분을 기다리고 있어요. 기대해도 좋아요!' },
+  { emoji: '🌊', message: '마음이 잔잔한 날도, 출렁이는 날도 선생님은 언제나 여러분 편이에요.' },
+  { emoji: '🪁', message: '바람을 타고 높이 날아오르는 연처럼 오늘 여러분의 생각도 멋지게 펼쳐 보아요.' },
+  { emoji: '📚', message: '궁금한 게 있다면 부끄러워하지 말고 손 번쩍! 질문하는 친구가 가장 멋져요.' },
+  { emoji: '🌷', message: '오늘 하루 끝에서 "참 괜찮은 하루였어!" 하고 웃을 수 있도록 함께 만들어 보아요.' },
+] as const;
+
+export function getDailyTeacherGreeting(isoDate: string): TeacherMorningGreetingItem {
+  let hash = 2166136261;
+  for (let i = 0; i < isoDate.length; i += 1) {
+    hash ^= isoDate.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const index = (hash >>> 0) % TEACHER_MORNING_GREETINGS.length;
+  return TEACHER_MORNING_GREETINGS[index] ?? TEACHER_MORNING_GREETINGS[0];
+}
+

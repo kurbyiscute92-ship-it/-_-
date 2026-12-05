@@ -52,17 +52,26 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'studentId', 'studentName', 'authorUid', 'date',
-          'moodId', 'moodEmoji', 'moodLabel', 'reason',
-          'messageToTeacher', 'timeLabel', 'teacherChecked',
-          'teacherReply', 'createdAt', 'updatedAt'
+          'moodId', 'moodEmoji', 'moodLabel',
+          'moodIds', 'moodEmojis', 'moodLabels',
+          'reason', 'messageToTeacher', 'timeLabel',
+          'teacherChecked', 'teacherReply', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.studentId)
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 30
         && isValidId(data.authorUid)
         && isValidDateString(data.date)
         && isValidId(data.moodId) && data.moodId.size() <= 40
-        && data.moodEmoji is string && data.moodEmoji.size() >= 1 && data.moodEmoji.size() <= 16
-        && data.moodLabel is string && data.moodLabel.size() >= 1 && data.moodLabel.size() <= 20
+        && data.moodEmoji is string && data.moodEmoji.size() >= 1 && data.moodEmoji.size() <= 80
+        && data.moodLabel is string && data.moodLabel.size() >= 1 && data.moodLabel.size() <= 150
+        && (!('moodIds' in data) || (
+          data.moodIds is list && data.moodIds.size() >= 1 && data.moodIds.size() <= 6
+          && isValidId(data.moodIds[0]) && data.moodIds[0].size() <= 40
+          && 'moodEmojis' in data && data.moodEmojis is list && data.moodEmojis.size() == data.moodIds.size()
+          && data.moodEmojis[0] is string && data.moodEmojis[0].size() >= 1 && data.moodEmojis[0].size() <= 16
+          && 'moodLabels' in data && data.moodLabels is list && data.moodLabels.size() == data.moodIds.size()
+          && data.moodLabels[0] is string && data.moodLabels[0].size() >= 1 && data.moodLabels[0].size() <= 20
+        ))
         && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500
         && data.messageToTeacher is string && data.messageToTeacher.size() <= 500
         && data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20
@@ -145,6 +154,9 @@ service cloud.firestore {
       allow list: if true;
       allow create: if isValidId(greetingId)
         && isValidMorningGreeting(incoming())
+        && 'moodIds' in incoming()
+        && 'moodEmojis' in incoming()
+        && 'moodLabels' in incoming()
         && incoming().teacherChecked == false
         && incoming().teacherReply == ''
         && incoming().createdAt == request.time

@@ -346,7 +346,8 @@ export function TeacherCareOverview({
                       </div>
                       {latestGreeting ? (
                         <p className="text-xs text-slate-600 mt-0.5 truncate tabular-nums">
-                          {latestGreeting.moodEmoji} {latestGreeting.moodLabel} ·{' '}
+                          {latestGreeting.moods.map((m) => m.emoji).join(' ')}{' '}
+                          {latestGreeting.moods.map((m) => m.label).join(', ')} ·{' '}
                           {latestGreeting.createdAt}
                         </p>
                       ) : (
@@ -437,7 +438,7 @@ export function TeacherCareOverview({
                                     ·
                                   </span>
                                   <span className="text-[#0369A1]">
-                                    {item.moodEmoji} {item.moodLabel}
+                                    {item.moods.map((m) => `${m.emoji} ${m.label}`).join(' · ')}
                                   </span>
                                 </p>
                                 <p className="text-xs text-slate-500 tabular-nums">
